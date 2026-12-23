@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Permission inventory — see docs/security/permission-inventory.md (to be written in
+        Phase 7). Every permission below must be justified there before release; nothing is
+        added here speculatively beyond what Phase 2/4 scaffolding needs to compile and the
+        overlay engine will need once implemented.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".DynaIsleApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.DynaIsle"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.DynaIsle">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Overlay engine foreground service — implementation in Phase 4. Declared here so
+            the module compiles; must declare an explicit foreground-service type once the
+            service itself is written (directive §9 / Android 15 requirement).
+        -->
+        <service
+            android:name=".overlay.IslandCoordinatorService"
+            android:exported="false" />
+
+    </application>
+</manifest>

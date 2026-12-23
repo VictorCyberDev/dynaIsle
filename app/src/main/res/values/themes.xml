@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder theme — real visual identity is Phase 3 (docs/design/design-system.md,
+         not yet written). This parent exists only so the manifest/activity compile. -->
+    <style name="Theme.DynaIsle" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
