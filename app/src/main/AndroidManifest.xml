@@ -38,5 +38,20 @@
             android:name=".overlay.IslandCoordinatorService"
             android:exported="false" />
 
+        <!--
+            Directive §6.1/§9: notification access, requested explicitly by the user via
+            Settings (not a manifest <uses-permission>), and justified in onboarding before
+            being asked for (Phase 3, not yet built) — see docs/security/permission-inventory.md
+            (not yet written).
+        -->
+        <service
+            android:name=".sources.DynaIsleNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
     </application>
 </manifest>
