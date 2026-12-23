@@ -10,6 +10,15 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+        No existing Android foreground-service type (camera, mediaPlayback, dataSync, etc.)
+        describes "persistent overlay window" — specialUse is the documented escape hatch for
+        exactly this case. Play Console requires a written justification for specialUse at
+        submission time (directive §9/§19, docs/security/permission-inventory.md, not yet
+        written) — this is a first-pass engineering choice, not yet reviewed against current
+        Play policy text.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:name=".DynaIsleApplication"
@@ -36,7 +45,12 @@
         -->
         <service
             android:name=".overlay.IslandCoordinatorService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent Dynamic-Island-style overlay showing notifications, media, charging and timer status" />
+        </service>
 
         <!--
             Directive §6.1/§9: notification access, requested explicitly by the user via
