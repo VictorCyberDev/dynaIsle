@@ -36,16 +36,19 @@ This will create the missing wrapper files to match `gradle/wrapper/gradle-wrapp
 `./gradlew testDebugUnitTest` should run normally. Opening the project in a recent Android
 Studio will also regenerate the wrapper automatically.
 
-## Confirmed: this environment cannot build the project at all
-A JDK and a system Gradle (8.14.3) *are* present here, so I restructured the domain logic
-(`ActivityCoordinator`/`IslandActivity`) into a separate pure-Kotlin `:core` module specifically
-so it could be unit-tested without the Android Gradle Plugin or an SDK — then actually tried
-`gradle :core:test`. It failed: this session's network allowlist blocks `dl.google.com`,
-`repo.maven.apache.org` and `plugins.gradle.org` outright (HTTP 403 at the proxy), so no
-Android or Kotlin Gradle plugin, and no dependency at all, can be resolved here — not even for
-a plain JVM module. This isn't a guess; it's the actual error from a real attempted build.
+## How this is actually verified: CI, not a local build
+This session's network allowlist blocks `dl.google.com`, `repo.maven.apache.org` and
+`plugins.gradle.org` outright (HTTP 403), so nothing here can be built or tested locally in
+this environment — confirmed by a real failed `gradle :core:test` attempt, not assumed.
 
-**Practical consequence:** everything under `app/` and `core/` is real source, not filler, but
-**none of it has been compiled or tested in this environment, and none of it can be** until you
-run it somewhere with normal internet access (your own machine, Android Studio, or CI). Treat
-every code item in `docs/IMPLEMENTATION_TRACKER.md` as IMPLEMENTED — NOT VERIFIED until you do.
+Instead, every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on GitHub's own
+runners (normal internet access): `:core:test`, `:app:testDebugUnitTest`, and a full
+`:app:assembleDebug` compile. I watch these runs via the GitHub API and fix real failures as
+they come up — two genuine ones so far (missing `android.useAndroidX=true`, a missing launcher
+icon resource), both logged in `docs/DECISIONS.md`. As of the latest push, all three steps pass:
+see `docs/IMPLEMENTATION_TRACKER.md` for the specific run link and what each VERIFIED status
+is actually backed by.
+
+**What CI does *not* cover:** anything that needs a real device or emulator — overlay-window
+behavior, display-cutout geometry, permission dialogs, battery/performance measurement. Those
+stay IMPLEMENTED — NOT VERIFIED until you (or a future session with device access) run them.
