@@ -1,0 +1,49 @@
+name: CI
+
+# This environment (the Claude session that authored this repo so far) cannot resolve
+# dl.google.com / repo.maven.apache.org / plugins.gradle.org, so no Gradle/Android build could
+# be run or verified locally before pushing. This workflow is how every commit's actual build
+# and test status gets verified for real, on GitHub's own runners which have normal internet
+# access. See README.md and docs/IMPLEMENTATION_TRACKER.md for the full explanation.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Run :core unit tests (pure Kotlin, no Android SDK needed)
+        run: gradle :core:test --console=plain --stacktrace
+
+      - name: Run :app unit tests
+        run: gradle :app:testDebugUnitTest --console=plain --stacktrace
+
+      - name: Assemble debug APK (full compile check)
+        run: gradle :app:assembleDebug --console=plain --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            core/build/reports/tests
+            app/build/reports/tests
+          if-no-files-found: ignore
