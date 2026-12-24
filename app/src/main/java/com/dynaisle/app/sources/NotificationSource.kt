@@ -13,13 +13,16 @@ import com.dynaisle.core.IslandActivity
  * the standard [ActivitySource] [start]/[stop] (which just records the coordinator reference).
  *
  * Per-app filtering (directive §6.1 "users should be able to control which apps can appear") is
- * NOT implemented here yet — every posted notification from every app currently reaches the
- * coordinator. This is a known, explicit scope gap (see docs/IMPLEMENTATION_TRACKER.md), not an
- * oversight: the settings/persistence layer it depends on is Phase 3 work.
+ * implemented via [updateAllowedPackages]: SettingsScreen (Phase 3) writes the allow-list to
+ * SettingsRepository, and DynaIsleApplication collects that flow and pushes updates here. An
+ * empty allow-list means "allow all" (the default, unconfigured state).
  */
 class NotificationSource : ActivitySource {
 
     private var coordinator: ActivityCoordinator? = null
+
+    @Volatile
+    private var allowedPackages: Set<String> = emptySet()
 
     override fun start(coordinator: ActivityCoordinator) {
         this.coordinator = coordinator
@@ -29,7 +32,16 @@ class NotificationSource : ActivitySource {
         coordinator = null
     }
 
+    /** Called from a coroutine collecting SettingsRepository.allowedNotificationApps. Empty set
+     *  means no restriction configured yet — allow every app, matching prior default behavior. */
+    fun updateAllowedPackages(packages: Set<String>) {
+        allowedPackages = packages
+    }
+
     fun onPosted(sbn: StatusBarNotification) {
+        val allowed = allowedPackages
+        if (allowed.isNotEmpty() && sbn.packageName !in allowed) return
+
         val notification = sbn.notification
         // Ongoing/foreground-service notifications (media players, download progress, etc.)
         // are surfaced by their own dedicated sources (MediaSource and, later, a downloads

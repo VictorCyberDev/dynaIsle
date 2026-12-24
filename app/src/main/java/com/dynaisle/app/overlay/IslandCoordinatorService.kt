@@ -36,9 +36,9 @@ import kotlinx.coroutines.flow.onEach
  *
  * Lifecycle follows docs/engineering/overlay-engine.md exactly:
  *  1. This service is only ever started via `startForegroundService` immediately followed by a
- *     foreground-context caller (e.g. a user tapping "enable" in Settings/onboarding, Phase 3 —
- *     not yet built, so currently nothing actually calls `startService`/`startForegroundService`
- *     on this class). `startForeground()` is called first thing in `onCreate`, before the
+ *     foreground-context caller — OnboardingScreen's "Start DynaIsle" button (Phase 3) is the
+ *     only caller that exists so far, always invoked from a visible, user-initiated tap.
+ *     `startForeground()` is called first thing in `onCreate`, before the
  *     overlay is added — this ordering is intentional and must not be reversed (see the class
  *     doc on why in overlay-engine.md: this is always a foreground start in practice, so the
  *     Android 15+ background-FGS-start restriction doesn't apply here, but the design is
@@ -62,9 +62,19 @@ class IslandCoordinatorService : Service() {
     private val overlayLifecycleOwner = OverlayLifecycleOwner()
     private var windowManager: WindowManager? = null
     private var overlayView: ComposeView? = null
+    private var overlayParams: WindowManager.LayoutParams? = null
+
+    // Cutout-based default (device geometry only), computed once when the view is added.
+    // The user-adjustable calibration offset (Phase 3's Island Studio) is applied on top of
+    // this, reactively, in applyCalibrationOffset() below — the two are deliberately separate
+    // so a later calibration-screen change never has to know about cutout math.
+    private var baseTopOffsetPx: Int = 0
 
     private val coordinator: ActivityCoordinator
         get() = DynaIsleApplication.from(applicationContext).activityCoordinator
+
+    private val settingsRepository
+        get() = DynaIsleApplication.from(applicationContext).settingsRepository
 
     // NFR-1: a periodic check, not a continuously running animation/render loop — the actual
     // rendering is purely event-driven (Compose recomposes only when visibleActivity changes).
@@ -96,6 +106,10 @@ class IslandCoordinatorService : Service() {
 
         coordinator.visibleActivity
             .onEach { updateVisibility(it != null) }
+            .launchIn(overlayLifecycleOwner.lifecycleScope)
+
+        settingsRepository.calibrationOffsetDp
+            .onEach { applyCalibrationOffset(it) }
             .launchIn(overlayLifecycleOwner.lifecycleScope)
 
         pruneHandler.postDelayed(pruneRunnable, PRUNE_INTERVAL_MILLIS)
@@ -132,6 +146,8 @@ class IslandCoordinatorService : Service() {
         }
         overlayView = composeView
 
+        baseTopOffsetPx = cutoutTopOffsetPx(wm)
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -141,8 +157,9 @@ class IslandCoordinatorService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = cutoutTopOffsetPx(wm)
+            y = baseTopOffsetPx
         }
+        overlayParams = params
 
         wm.addView(composeView, params)
     }
@@ -151,18 +168,28 @@ class IslandCoordinatorService : Service() {
         overlayView?.let { windowManager?.removeView(it) }
         overlayView = null
         windowManager = null
+        overlayParams = null
     }
 
     private fun updateVisibility(visible: Boolean) {
         overlayView?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
 
+    /** Re-applies the user's calibration offset (dp, persisted via Settings/Island Studio) on top
+     *  of the cutout-based default, live, without recreating the overlay view. */
+    private fun applyCalibrationOffset(offsetDp: Int) {
+        val params = overlayParams ?: return
+        val wm = windowManager ?: return
+        val offsetPx = (offsetDp * resources.displayMetrics.density).toInt()
+        params.y = baseTopOffsetPx + offsetPx
+        wm.updateViewLayout(overlayView, params)
+    }
+
     /**
      * Best-effort default using the real display cutout where available (API 30+'s
-     * `currentWindowMetrics.windowInsets.displayCutout`) — this is NOT the calibration system
-     * directive §3.2/PR-4 asks for (no manual override UI exists yet, that's Phase 3's "Island
-     * Studio"). It exists so the island isn't badly misplaced before calibration exists, not as
-     * a substitute for it.
+     * `currentWindowMetrics.windowInsets.displayCutout`). The user-adjustable vertical offset on
+     * top of this (Phase 3's minimal Island Studio) is applied separately, reactively, in
+     * [applyCalibrationOffset] — this function stays cutout-geometry-only.
      */
     private fun cutoutTopOffsetPx(wm: WindowManager): Int {
         val cutout = wm.currentWindowMetrics.windowInsets.displayCutout

@@ -3,6 +3,7 @@ package com.dynaisle.app.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -11,12 +12,12 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore(name = "dynaisle_settings")
 
 /**
- * Directive §16 Phase 2 "Data persistence". Deliberately narrow for this phase: only the two
- * settings actually needed by code written so far (dark/light override for `DynaIsleTheme`,
- * and the per-app notification allow-list `NotificationSource` doesn't yet consult — see
- * IMPLEMENTATION_TRACKER.md P2-6b). More settings (Island Studio calibration, themes, saved
- * presets — directive §11) get their own keys here as Phase 3/6 actually builds the screens
- * that need them, rather than speculatively added now.
+ * Directive §16 "Data persistence". Grows one key at a time as a real screen needs it, rather
+ * than speculatively: theme override (SettingsScreen → MainActivity), per-app notification
+ * allow-list (SettingsScreen → NotificationSource, closing P2-6b), and vertical calibration
+ * offset (IslandStudioScreen → IslandCoordinatorService). More settings (saved presets, themes
+ * beyond dark/light, directive §11) get their own keys here as later phases build the screens
+ * that need them.
  */
 class SettingsRepository(private val context: Context) {
 
@@ -26,10 +27,22 @@ class SettingsRepository(private val context: Context) {
     val forceDarkTheme: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_FORCE_DARK_THEME] ?: false }
 
-    /** Package names allowed to post to the island. Empty set = "allow all" (the current default
-     *  behavior in NotificationSource, which doesn't filter yet — see P2-6b). */
+    /** Package names allowed to post to the island. Empty set = "allow all". Phase 3's
+     *  SettingsScreen writes this and NotificationSource.updateAllowedPackages() now actually
+     *  consumes it (wired via DynaIsleApplication) — closing the P2-6b gap. */
     val allowedNotificationApps: Flow<Set<String>> =
         context.dataStore.data.map { it[KEY_ALLOWED_APPS] ?: emptySet() }
+
+    /** Vertical offset (dp, can be negative) added to the best-effort cutout-based default the
+     *  overlay uses for its top position. This is NOT a full Island Studio (directive §7.2) —
+     *  just the one axis simple enough to wire end-to-end without a real device to calibrate
+     *  against. Read reactively by IslandCoordinatorService. Default 0 = no adjustment. */
+    val calibrationOffsetDp: Flow<Int> =
+        context.dataStore.data.map { it[KEY_CALIBRATION_OFFSET_DP] ?: 0 }
+
+    suspend fun setUseSystemTheme(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_USE_SYSTEM_THEME] = enabled }
+    }
 
     suspend fun setForceDarkTheme(enabled: Boolean) {
         context.dataStore.edit { it[KEY_FORCE_DARK_THEME] = enabled }
@@ -39,9 +52,14 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[KEY_ALLOWED_APPS] = packages }
     }
 
+    suspend fun setCalibrationOffsetDp(value: Int) {
+        context.dataStore.edit { it[KEY_CALIBRATION_OFFSET_DP] = value }
+    }
+
     companion object {
         private val KEY_USE_SYSTEM_THEME = booleanPreferencesKey("use_system_theme")
         private val KEY_FORCE_DARK_THEME = booleanPreferencesKey("force_dark_theme")
         private val KEY_ALLOWED_APPS = stringSetPreferencesKey("allowed_notification_apps")
+        private val KEY_CALIBRATION_OFFSET_DP = intPreferencesKey("calibration_offset_dp")
     }
 }
