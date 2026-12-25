@@ -22,3 +22,12 @@ Research date: 2026-12-23. Sources: official Android developer documentation (de
 - Baseline Profiles / Macrobenchmark current setup steps for a Compose overlay app specifically (most official examples target in-app Compose UI, not a `WindowManager`-added overlay — may need adaptation).
 
 These four are genuine gaps in this pass, not omissions I'm glossing over — recommend they're the first items in the next research session before Phase 4 (Island engine) architecture is locked.
+
+## 2026-12-24 update — background-restart-after-process-death, partially resolved
+
+Re-opened this specifically to try to close the gap overlay-engine.md flags (case 3). Searched official docs directly rather than guessing.
+
+- **`BOOT_COMPLETED` is itself a documented exemption from the general background-FGS-start restriction** — [developer.android.com/develop/background-work/services/fgs/restrictions-bg-start] lists "After the device reboots and receives the [BOOT_COMPLETED broadcast]" alongside the other exemption categories (Firebase high-priority message, geofencing/activity-recognition transitions, current input method, etc.).
+- **Android 15's `BOOT_COMPLETED`-specific restriction only bars six named foreground-service types** — camera, dataSync, mediaPlayback, mediaProjection, microphone, phoneCall [developer.android.com/about/versions/15/changes/foreground-service-types, corroborated by a Stack Overflow thread quoting the same list]. `specialUse` — what `IslandCoordinatorService` declares — is not among them.
+- **Conclusion:** a `BOOT_COMPLETED` broadcast receiver legitimately may start `IslandCoordinatorService` after a reboot, if overlay permission was already granted before the reboot. Implemented as `BootCompletedReceiver` (Phase 4). This closes the *reboot* sub-case of case 3.
+- **Still open, genuinely:** the *other* sub-case — the app process killed by the system while the device stays on (not a reboot) — isn't addressed by either exemption above. Whether the system's own automatic restart of an already-foreground `START_STICKY` service (as opposed to a fresh app-initiated `startForegroundService()` call) is itself exempt from the "must have a visible overlay" rule is not stated explicitly one way or the other in current official docs found in this pass. This is a real, not fabricated, remaining gap — closing it needs either a more specific official source than this search turned up, or real-device observation of what actually happens when the service process is killed and `START_STICKY` tries to restart it.

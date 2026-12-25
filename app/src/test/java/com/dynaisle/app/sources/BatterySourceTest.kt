@@ -54,6 +54,26 @@ class BatterySourceTest {
     }
 
     @Test
+    fun `BATTERY_STATUS_FULL marks the Charging activity as full`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val coordinator = ActivityCoordinator()
+        val source = BatterySource(context)
+        source.start(coordinator)
+
+        context.sendBroadcast(
+            batteryChangedIntent(
+                level = 100, scale = 100, plugged = BatteryManager.BATTERY_PLUGGED_AC,
+                status = BatteryManager.BATTERY_STATUS_FULL,
+            )
+        )
+        Robolectric.flushForegroundThreadScheduler()
+
+        val visible = coordinator.visibleActivity.value
+        assertTrue(visible is IslandActivity.Charging)
+        assertTrue((visible as IslandActivity.Charging).isFull)
+    }
+
+    @Test
     fun `unplugging retracts the Charging activity`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val coordinator = ActivityCoordinator()

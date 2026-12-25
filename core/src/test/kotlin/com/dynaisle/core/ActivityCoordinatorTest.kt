@@ -71,6 +71,37 @@ class ActivityCoordinatorTest {
     }
 
     @Test
+    fun `activeActivities lists every held activity, highest priority first`() {
+        val coordinator = ActivityCoordinator()
+        val notification = IslandActivity.Notification(
+            id = "n1", packageName = "com.example.chat", title = "Alex", text = "hey",
+            hasReplyAction = false, expiresAtMillis = null,
+        )
+        val media = IslandActivity.Media(
+            id = "m1", packageName = "com.example.music", trackTitle = "Song", artist = "Artist",
+            isPlaying = true, positionMillis = 0L, durationMillis = 180_000L,
+        )
+
+        coordinator.submit(notification)
+        coordinator.submit(media)
+
+        assertEquals(listOf(media, notification), coordinator.activeActivities.value)
+    }
+
+    @Test
+    fun `activeActivities shrinks when an activity is retracted`() {
+        val coordinator = ActivityCoordinator()
+        val notification = IslandActivity.Notification(
+            id = "n1", packageName = "com.example.chat", title = "Alex", text = "hey",
+            hasReplyAction = false, expiresAtMillis = null,
+        )
+        coordinator.submit(notification)
+        coordinator.retract("n1")
+
+        assertEquals(emptyList<IslandActivity>(), coordinator.activeActivities.value)
+    }
+
+    @Test
     fun `expired activity is pruned and no longer visible`() {
         var now = 0L
         val coordinator = ActivityCoordinator(clock = { now })

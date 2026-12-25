@@ -15,6 +15,15 @@ class DynaIsleNotificationListenerService : NotificationListenerService() {
     private val notificationSource: NotificationSource
         get() = DynaIsleApplication.from(applicationContext).notificationSource
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        // cancelNotification(key) only exists on this class (the bound NotificationListenerService
+        // instance), not on NotificationSource — see NotificationSource.cancelNotification's doc.
+        // Wired here rather than in the constructor since the system, not us, decides when this
+        // instance exists.
+        notificationSource.cancelNotification = { key -> cancelNotification(key) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         notificationSource.onPosted(sbn)
     }

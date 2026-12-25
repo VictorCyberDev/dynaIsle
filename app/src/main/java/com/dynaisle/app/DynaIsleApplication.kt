@@ -3,6 +3,8 @@ package com.dynaisle.app
 import android.app.Application
 import android.content.Context
 import com.dynaisle.app.data.SettingsRepository
+import com.dynaisle.app.overlay.ActivityActions
+import com.dynaisle.app.overlay.RealActivityActions
 import com.dynaisle.app.sources.BatterySource
 import com.dynaisle.app.sources.MediaSource
 import com.dynaisle.app.sources.NotificationSource
@@ -32,6 +34,13 @@ class DynaIsleApplication : Application() {
     val mediaSource by lazy { MediaSource(applicationContext) }
     val batterySource by lazy { BatterySource(applicationContext) }
     val settingsRepository by lazy { SettingsRepository(applicationContext) }
+
+    /** Real action wiring for Expanded-view controls (directive §7.2 Phase 4) — see
+     *  ActivityActions.kt's doc for why this is an interface rather than the overlay Composable
+     *  reaching into the three adapters directly. */
+    val activityActions: ActivityActions by lazy {
+        RealActivityActions(applicationContext, notificationSource, mediaSource, timerSource)
+    }
 
     /** Process-lifetime scope for background bookkeeping only (settings collection) — never for
      *  anything that needs to survive process death or be cancellable per-screen. */

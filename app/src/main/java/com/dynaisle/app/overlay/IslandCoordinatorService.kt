@@ -26,6 +26,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.dynaisle.app.DynaIsleApplication
 import com.dynaisle.app.MainActivity
 import com.dynaisle.core.ActivityCoordinator
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -108,8 +109,11 @@ class IslandCoordinatorService : Service() {
             .onEach { updateVisibility(it != null) }
             .launchIn(overlayLifecycleOwner.lifecycleScope)
 
-        settingsRepository.calibrationOffsetDp
-            .onEach { applyCalibrationOffset(it) }
+        combine(
+            settingsRepository.calibrationOffsetDp,
+            settingsRepository.calibrationOffsetXDp,
+        ) { offsetYDp, offsetXDp -> offsetYDp to offsetXDp }
+            .onEach { (offsetYDp, offsetXDp) -> applyCalibrationOffset(offsetYDp, offsetXDp) }
             .launchIn(overlayLifecycleOwner.lifecycleScope)
 
         pruneHandler.postDelayed(pruneRunnable, PRUNE_INTERVAL_MILLIS)
@@ -142,7 +146,12 @@ class IslandCoordinatorService : Service() {
             setViewCompositionStrategy(
                 ViewCompositionStrategy.DisposeOnLifecycleDestroyed(overlayLifecycleOwner),
             )
-            setContent { IslandOverlayContent(coordinator = coordinator) }
+            setContent {
+                IslandOverlayContent(
+                    coordinator = coordinator,
+                    activityActions = DynaIsleApplication.from(applicationContext).activityActions,
+                )
+            }
         }
         overlayView = composeView
 
@@ -175,13 +184,16 @@ class IslandCoordinatorService : Service() {
         overlayView?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
 
-    /** Re-applies the user's calibration offset (dp, persisted via Settings/Island Studio) on top
-     *  of the cutout-based default, live, without recreating the overlay view. */
-    private fun applyCalibrationOffset(offsetDp: Int) {
+    /** Re-applies the user's calibration offsets (dp, persisted via Island Studio) on top of the
+     *  cutout-based default, live, without recreating the overlay view. Gravity stays
+     *  TOP/CENTER_HORIZONTAL — [offsetXDp] shifts from that center point, it doesn't change the
+     *  anchor itself. */
+    private fun applyCalibrationOffset(offsetYDp: Int, offsetXDp: Int) {
         val params = overlayParams ?: return
         val wm = windowManager ?: return
-        val offsetPx = (offsetDp * resources.displayMetrics.density).toInt()
-        params.y = baseTopOffsetPx + offsetPx
+        val density = resources.displayMetrics.density
+        params.y = baseTopOffsetPx + (offsetYDp * density).toInt()
+        params.x = (offsetXDp * density).toInt()
         wm.updateViewLayout(overlayView, params)
     }
 

@@ -34,11 +34,17 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.data.map { it[KEY_ALLOWED_APPS] ?: emptySet() }
 
     /** Vertical offset (dp, can be negative) added to the best-effort cutout-based default the
-     *  overlay uses for its top position. This is NOT a full Island Studio (directive §7.2) —
-     *  just the one axis simple enough to wire end-to-end without a real device to calibrate
-     *  against. Read reactively by IslandCoordinatorService. Default 0 = no adjustment. */
+     *  overlay uses for its top position. Read reactively by IslandCoordinatorService. Default
+     *  0 = no adjustment. */
     val calibrationOffsetDp: Flow<Int> =
         context.dataStore.data.map { it[KEY_CALIBRATION_OFFSET_DP] ?: 0 }
+
+    /** Horizontal offset (dp, can be negative) from center. Same wiring/rationale as
+     *  [calibrationOffsetDp] — shape/size/color axes remain deliberately out of scope (see
+     *  docs/DECISIONS.md), but both position axes are simple enough to verify the mechanism of
+     *  (persist → live-reposition) even without a device to confirm the *right* values. */
+    val calibrationOffsetXDp: Flow<Int> =
+        context.dataStore.data.map { it[KEY_CALIBRATION_OFFSET_X_DP] ?: 0 }
 
     suspend fun setUseSystemTheme(enabled: Boolean) {
         context.dataStore.edit { it[KEY_USE_SYSTEM_THEME] = enabled }
@@ -56,10 +62,15 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[KEY_CALIBRATION_OFFSET_DP] = value }
     }
 
+    suspend fun setCalibrationOffsetXDp(value: Int) {
+        context.dataStore.edit { it[KEY_CALIBRATION_OFFSET_X_DP] = value }
+    }
+
     companion object {
         private val KEY_USE_SYSTEM_THEME = booleanPreferencesKey("use_system_theme")
         private val KEY_FORCE_DARK_THEME = booleanPreferencesKey("force_dark_theme")
         private val KEY_ALLOWED_APPS = stringSetPreferencesKey("allowed_notification_apps")
         private val KEY_CALIBRATION_OFFSET_DP = intPreferencesKey("calibration_offset_dp")
+        private val KEY_CALIBRATION_OFFSET_X_DP = intPreferencesKey("calibration_offset_x_dp")
     }
 }

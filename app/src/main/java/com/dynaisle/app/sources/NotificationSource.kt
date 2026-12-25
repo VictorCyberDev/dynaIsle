@@ -1,10 +1,12 @@
 package com.dynaisle.app.sources
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.service.notification.StatusBarNotification
 import com.dynaisle.core.ActivityCoordinator
 import com.dynaisle.core.ActivitySource
 import com.dynaisle.core.IslandActivity
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Directive §6.1. Unlike the other sources, this one isn't driven by a listener it registers
@@ -24,6 +26,17 @@ class NotificationSource : ActivitySource {
     @Volatile
     private var allowedPackages: Set<String> = emptySet()
 
+    // Phase 4 "real tap-through" / "real controls in Expanded": each posted notification's own
+    // contentIntent (supplied by the posting app) is kept here, keyed by the same id the
+    // coordinator uses, so open() can fire the real intent rather than nothing happening on tap.
+    private val contentIntents = ConcurrentHashMap<String, PendingIntent>()
+
+    // Set by DynaIsleNotificationListenerService (the only thing that can actually cancel a real
+    // notification — NotificationListenerService.cancelNotification is an instance method on it,
+    // not available here). dismiss() is a no-op until that's wired, same pattern as elsewhere in
+    // this codebase for an Android capability only a system-component subclass holds.
+    var cancelNotification: ((key: String) -> Unit)? = null
+
     override fun start(coordinator: ActivityCoordinator) {
         this.coordinator = coordinator
     }
@@ -36,6 +49,25 @@ class NotificationSource : ActivitySource {
      *  means no restriction configured yet — allow every app, matching prior default behavior. */
     fun updateAllowedPackages(packages: Set<String>) {
         allowedPackages = packages
+    }
+
+    /** Fires the real notification's own contentIntent, exactly like tapping it in the system
+     *  shade would. No-op (not a crash) if the notification already expired/was removed, or the
+     *  posting app provided no contentIntent at all (both real, unremarkable cases). */
+    fun open(id: String) {
+        val pendingIntent = contentIntents[id] ?: return
+        try {
+            pendingIntent.send()
+        } catch (e: PendingIntent.CanceledException) {
+            // The posting app cancelled this PendingIntent (e.g. it already handled the
+            // notification elsewhere) — nothing more to do, not an error state worth surfacing.
+        }
+    }
+
+    /** Cancels the real notification, not just the island's local copy of it — see
+     *  [cancelNotification]'s doc for why this has to be wired in from outside. */
+    fun dismiss(id: String) {
+        cancelNotification?.invoke(id)
     }
 
     fun onPosted(sbn: StatusBarNotification) {
@@ -56,6 +88,8 @@ class NotificationSource : ActivitySource {
 
         val hasReplyAction = notification.actions?.any { it.remoteInputs?.isNotEmpty() == true } ?: false
 
+        notification.contentIntent?.let { contentIntents[idFor(sbn)] = it }
+
         coordinator?.submit(
             IslandActivity.Notification(
                 id = idFor(sbn),
@@ -74,6 +108,7 @@ class NotificationSource : ActivitySource {
     }
 
     fun onRemoved(sbn: StatusBarNotification) {
+        contentIntents.remove(idFor(sbn))
         coordinator?.retract(idFor(sbn))
     }
 

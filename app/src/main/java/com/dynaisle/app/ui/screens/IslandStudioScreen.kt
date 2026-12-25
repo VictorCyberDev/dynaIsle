@@ -23,11 +23,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Directive §7.2 "Island Studio" / §3.2 / PR-4 — deliberately narrow for this pass (see
- * docs/DECISIONS.md "2026-12-24 — Phase 3 scope choices"). Only the vertical offset axis, because
- * it's the one piece that can be wired end-to-end (slider → DataStore →
- * IslandCoordinatorService repositioning the live overlay) without a real device to calibrate
- * against for shape/size/color. Shipping sliders for those now, with no device to verify they
- * visually land right, would risk exactly the "decorative controls" directive §18 forbids.
+ * docs/DECISIONS.md "2026-12-24 — Phase 3 scope choices"). Both position axes (vertical and
+ * horizontal) are wired end-to-end (slider → DataStore → IslandCoordinatorService repositioning
+ * the live overlay), because position is simple enough to verify the *mechanism* of without a
+ * device, even though the *right default values* still need one. Shape/size/color remain
+ * deliberately out of scope — shipping sliders for those with no way to see the result would risk
+ * exactly the "decorative controls" directive §18 forbids.
  */
 @Composable
 fun IslandStudioScreen(modifier: Modifier = Modifier) {
@@ -35,14 +36,26 @@ fun IslandStudioScreen(modifier: Modifier = Modifier) {
     val settingsRepository = remember { SettingsRepository(context) }
     val scope = rememberCoroutineScope()
 
-    var offsetDp by remember { mutableFloatStateOf(0f) }
-    var loaded by remember { mutableStateOf(false) }
+    var offsetYDp by remember { mutableFloatStateOf(0f) }
+    var offsetXDp by remember { mutableFloatStateOf(0f) }
+    var loadedY by remember { mutableStateOf(false) }
+    var loadedX by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        settingsRepository.calibrationOffsetDp.collect {
-            if (!loaded) {
-                offsetDp = it.toFloat()
-                loaded = true
+        launch {
+            settingsRepository.calibrationOffsetDp.collect {
+                if (!loadedY) {
+                    offsetYDp = it.toFloat()
+                    loadedY = true
+                }
+            }
+        }
+        launch {
+            settingsRepository.calibrationOffsetXDp.collect {
+                if (!loadedX) {
+                    offsetXDp = it.toFloat()
+                    loadedX = true
+                }
             }
         }
     }
@@ -51,19 +64,31 @@ fun IslandStudioScreen(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(text = "Island Studio — vertical position")
+        Text(text = "Island Studio — position")
         Text(
-            text = "Adjust if the island sits too high or low relative to your camera cutout. " +
+            text = "Adjust if the island sits in the wrong place relative to your camera cutout. " +
                 "This updates the running overlay immediately if DynaIsle is active.",
         )
-        Text(text = "Offset: ${offsetDp.toInt()} dp")
+
+        Text(text = "Vertical offset: ${offsetYDp.toInt()} dp")
         Slider(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            value = offsetDp,
+            value = offsetYDp,
             valueRange = -40f..100f,
             onValueChange = { newValue ->
-                offsetDp = newValue
+                offsetYDp = newValue
                 scope.launch { settingsRepository.setCalibrationOffsetDp(newValue.toInt()) }
+            },
+        )
+
+        Text(text = "Horizontal offset: ${offsetXDp.toInt()} dp")
+        Slider(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            value = offsetXDp,
+            valueRange = -60f..60f,
+            onValueChange = { newValue ->
+                offsetXDp = newValue
+                scope.launch { settingsRepository.setCalibrationOffsetXDp(newValue.toInt()) }
             },
         )
     }

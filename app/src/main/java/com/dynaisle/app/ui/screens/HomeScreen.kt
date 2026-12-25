@@ -34,7 +34,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val coordinator = DynaIsleApplication.from(context).activityCoordinator
+    val app = DynaIsleApplication.from(context)
+    val coordinator = app.activityCoordinator
 
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
@@ -50,7 +51,7 @@ fun HomeScreen(
                 .background(Color.Black),
             contentAlignment = Alignment.TopCenter,
         ) {
-            IslandOverlayContent(coordinator = coordinator)
+            IslandOverlayContent(coordinator = coordinator, activityActions = app.activityActions)
         }
         Text(
             text = "This mirrors exactly what the real overlay renders — same component, same " +

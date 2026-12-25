@@ -21,6 +21,15 @@ class ActivityCoordinator(private val clock: () -> Long = System::currentTimeMil
     private val _visibleActivity = MutableStateFlow<IslandActivity?>(null)
     val visibleActivity: StateFlow<IslandActivity?> = _visibleActivity.asStateFlow()
 
+    /** All currently-held activities, highest priority first. Added for the Minimal-state
+     *  renderer (design-benchmark.md's "Minimal solves the multi-activity problem" pattern,
+     *  directive §3.1/§7.2 Phase 4): [visibleActivity] alone can't tell the renderer whether
+     *  there's anything to demote-rather-than-hide, so it needs the full list, not just the top
+     *  one. Still a single source of truth — this is a read of the same internal state, not a
+     *  second one. */
+    private val _activeActivities = MutableStateFlow<List<IslandActivity>>(emptyList())
+    val activeActivities: StateFlow<List<IslandActivity>> = _activeActivities.asStateFlow()
+
     /** Submits a new activity, or updates an existing one if [IslandActivity.id] matches. */
     @Synchronized
     fun submit(activity: IslandActivity) {
@@ -46,6 +55,8 @@ class ActivityCoordinator(private val clock: () -> Long = System::currentTimeMil
     }
 
     private fun recomputeVisible() {
-        _visibleActivity.value = activities.values.maxByOrNull { it.priority }
+        val sorted = activities.values.sortedByDescending { it.priority }
+        _visibleActivity.value = sorted.firstOrNull()
+        _activeActivities.value = sorted
     }
 }

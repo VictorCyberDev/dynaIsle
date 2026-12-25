@@ -31,6 +31,20 @@ class MediaSource(private val context: Context) : ActivitySource {
     private val controllerCallbacks = mutableMapOf<MediaController, MediaController.Callback>()
     private var lastPlayingToken: Any? = null
 
+    // The controller currently represented by the single "media" activity id — kept in sync with
+    // whichever controller last successfully published (see publish()) so togglePlayPause() acts
+    // on the same session the overlay is actually showing, not an arbitrary one.
+    @Volatile
+    private var currentController: MediaController? = null
+
+    /** Real transport-control wiring for the Expanded view's play/pause button (directive §7.2
+     *  Phase 4 "real controls in Expanded"). No-op if no session is currently represented. */
+    fun togglePlayPause() {
+        val controller = currentController ?: return
+        val isPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        if (isPlaying) controller.transportControls.pause() else controller.transportControls.play()
+    }
+
     override fun start(coordinator: ActivityCoordinator) {
         if (manager != null) return // idempotent
         this.coordinator = coordinator
@@ -59,6 +73,7 @@ class MediaSource(private val context: Context) : ActivitySource {
         manager = null
         sessionListener = null
         coordinator = null
+        currentController = null
     }
 
     private fun rebind(controllers: List<MediaController>) {
@@ -93,6 +108,7 @@ class MediaSource(private val context: Context) : ActivitySource {
         // flipping to silence immediately (e.g. a brief pause).
         if (!isPlaying && lastPlayingToken != null && lastPlayingToken != controller.sessionToken) return
         if (isPlaying) lastPlayingToken = controller.sessionToken
+        currentController = controller
 
         val metadata = controller.metadata
         coordinator?.submit(

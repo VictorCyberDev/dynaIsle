@@ -19,6 +19,13 @@
         Play policy text.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!--
+        BootCompletedReceiver: restarts the overlay after a reboot, if the user had already
+        granted overlay permission before it. See that class's doc comment and
+        docs/research/android-platform-research.md for why this is a legitimate BOOT_COMPLETED
+        exemption, not a workaround.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".DynaIsleApplication"
@@ -66,6 +73,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".overlay.BootCompletedReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 </manifest>
