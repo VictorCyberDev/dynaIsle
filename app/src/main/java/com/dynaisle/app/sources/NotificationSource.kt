@@ -1,7 +1,10 @@
 package com.dynaisle.app.sources
 
 import android.app.Notification
+import android.app.Person
 import android.app.PendingIntent
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import com.dynaisle.core.ActivityCoordinator
 import com.dynaisle.core.ActivitySource
@@ -37,6 +40,14 @@ class NotificationSource : ActivitySource {
     // this codebase for an Android capability only a system-component subclass holds.
     var cancelNotification: ((key: String) -> Unit)? = null
 
+    // Phase 5 / directive §6.3: Notification.CallStyle's own answer/decline/hang-up PendingIntents
+    // (EXTRA_ANSWER_INTENT/EXTRA_DECLINE_INTENT/EXTRA_HANG_UP_INTENT), keyed the same way as
+    // contentIntents. Only populated when the originating notification actually supplied them —
+    // a plain CATEGORY_CALL notification with no CallStyle extras leaves these empty, and the UI
+    // correctly shows no answer/decline buttons for it (directive §18: never fabricate an action).
+    private val answerIntents = ConcurrentHashMap<String, PendingIntent>()
+    private val declineOrHangUpIntents = ConcurrentHashMap<String, PendingIntent>()
+
     override fun start(coordinator: ActivityCoordinator) {
         this.coordinator = coordinator
     }
@@ -70,11 +81,39 @@ class NotificationSource : ActivitySource {
         cancelNotification?.invoke(id)
     }
 
+    /** Fires the real CallStyle answer PendingIntent. No-op if the call was never answerable
+     *  (plain CATEGORY_CALL notification with no CallStyle extras) or already ended. */
+    fun answerCall(id: String) = sendCallIntent(answerIntents[id])
+
+    /** Fires the real CallStyle decline/hang-up PendingIntent (whichever the source notification
+     *  supplied — incoming calls expose decline, ongoing calls expose hang-up; DynaIsle doesn't
+     *  need to distinguish them for this action). */
+    fun declineOrHangUpCall(id: String) = sendCallIntent(declineOrHangUpIntents[id])
+
+    private fun sendCallIntent(pendingIntent: PendingIntent?) {
+        pendingIntent ?: return
+        try {
+            pendingIntent.send()
+        } catch (e: PendingIntent.CanceledException) {
+            // Same real, unremarkable case as open(): the call ended before the tap landed.
+        }
+    }
+
     fun onPosted(sbn: StatusBarNotification) {
         val allowed = allowedPackages
         if (allowed.isNotEmpty() && sbn.packageName !in allowed) return
 
         val notification = sbn.notification
+
+        // Calls and turn-by-turn navigation are themselves ongoing notifications (directive
+        // §6.3/§6.6) — they must be intercepted *before* the generic ongoing-notification skip
+        // below, which exists to avoid duplicating media/download-style ongoing notifications
+        // that already have their own dedicated source.
+        when (notification.category) {
+            Notification.CATEGORY_CALL -> { handleCall(sbn, notification); return }
+            Notification.CATEGORY_NAVIGATION -> { handleNavigation(sbn, notification); return }
+        }
+
         // Ongoing/foreground-service notifications (media players, download progress, etc.)
         // are surfaced by their own dedicated sources (MediaSource and, later, a downloads
         // source) — showing them again here would duplicate activities for the same real-world
@@ -108,11 +147,96 @@ class NotificationSource : ActivitySource {
     }
 
     fun onRemoved(sbn: StatusBarNotification) {
-        contentIntents.remove(idFor(sbn))
-        coordinator?.retract(idFor(sbn))
+        val id = idFor(sbn)
+        contentIntents.remove(id)
+        answerIntents.remove(id)
+        declineOrHangUpIntents.remove(id)
+        coordinator?.retract(id)
+    }
+
+    /** Directive §6.3: built only from [Notification.CallStyle]'s own extras — no telephony API,
+     *  no InCallService. [Notification.EXTRA_CALL_TYPE] distinguishes incoming (ringing) from an
+     *  already-answered ongoing call; [Notification.EXTRA_ANSWER_INTENT] /
+     *  [Notification.EXTRA_DECLINE_INTENT] / [Notification.EXTRA_HANG_UP_INTENT] are only present
+     *  when the calling app actually used CallStyle (confirmed against the official
+     *  Notification.CallStyle reference — see docs/DECISIONS.md Phase 5 entry); a plain
+     *  CATEGORY_CALL notification without them still surfaces as a Call activity, just with no
+     *  answer/decline affordance. */
+    private fun handleCall(sbn: StatusBarNotification, notification: Notification) {
+        val id = idFor(sbn)
+        val extras = notification.extras
+
+        val callerPerson = extras.getParcelableCompat(Notification.EXTRA_CALL_PERSON, Person::class.java)
+        val callerName = callerPerson?.name?.toString()
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            ?: return // nothing identifiable to show
+
+        val callType = extras.getInt(Notification.EXTRA_CALL_TYPE, -1)
+        val isOngoing = callType == Notification.CallStyle.CALL_TYPE_ONGOING
+        val isVideo = extras.getBoolean(Notification.EXTRA_CALL_IS_VIDEO, false)
+
+        val answerIntent = extras.getParcelableCompat(Notification.EXTRA_ANSWER_INTENT, PendingIntent::class.java)
+        val declineOrHangUpIntent =
+            extras.getParcelableCompat(Notification.EXTRA_DECLINE_INTENT, PendingIntent::class.java)
+                ?: extras.getParcelableCompat(Notification.EXTRA_HANG_UP_INTENT, PendingIntent::class.java)
+
+        answerIntent?.let { answerIntents[id] = it }
+        declineOrHangUpIntent?.let { declineOrHangUpIntents[id] = it }
+
+        coordinator?.submit(
+            IslandActivity.Call(
+                id = id,
+                callerName = callerName,
+                isVideo = isVideo,
+                isOngoing = isOngoing,
+                hasAnswerAction = answerIntent != null,
+                hasDeclineOrHangUpAction = declineOrHangUpIntent != null,
+            )
+        )
+    }
+
+    /** Directive §6.6: shows only what the navigation app's own ongoing notification already
+     *  chose to display (title/text) — no per-app Maps/Waze integration, no re-derivation of
+     *  turn-by-turn state. Reuses [contentIntents] (same tap-to-open mechanism as [open]) rather
+     *  than a separate map, since navigation notifications don't have their own answer/decline
+     *  concept. */
+    private fun handleNavigation(sbn: StatusBarNotification, notification: Notification) {
+        val extras = notification.extras
+        val instruction = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val detail = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (instruction.isEmpty() && detail.isEmpty()) return // nothing glanceable to show
+
+        notification.contentIntent?.let { contentIntents[idFor(sbn)] = it }
+
+        coordinator?.submit(
+            IslandActivity.Navigation(
+                id = idFor(sbn),
+                packageName = sbn.packageName,
+                instruction = instruction,
+                detail = detail,
+                // Navigation notifications are continuously refreshed by the source app while a
+                // route is active, so — like Media — there's no fixed lifetime: it's retracted
+                // via onRemoved() when the real notification disappears, not by expiry.
+                expiresAtMillis = null,
+            )
+        )
     }
 
     private fun idFor(sbn: StatusBarNotification): String = sbn.key
+
+    /** minSdk is 31, but Bundle.getParcelable(String, Class) is API 33+ — calling the typed
+     *  overload directly on a real API 31/32 device would throw NoSuchMethodError at runtime,
+     *  not merely emit a deprecation warning. This gates on Build.VERSION.SDK_INT the same way
+     *  AndroidX's BundleCompat.getParcelable does (that artifact isn't a declared dependency here,
+     *  so the fallback is inlined rather than pulling it in for one call site). */
+    @Suppress("DEPRECATION")
+    private fun <T> Bundle.getParcelableCompat(key: String, clazz: Class<T>): T? =
+        if (Build.VERSION.SDK_INT >= 33) {
+            getParcelable(key, clazz)
+        } else {
+            @Suppress("UNCHECKED_CAST")
+            getParcelable(key) as? T
+        }
 
     companion object {
         private const val DEFAULT_LIFETIME_MILLIS = 15_000L

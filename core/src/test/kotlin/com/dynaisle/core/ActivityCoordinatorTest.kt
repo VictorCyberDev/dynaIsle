@@ -102,6 +102,43 @@ class ActivityCoordinatorTest {
     }
 
     @Test
+    fun `incoming call preempts media as the highest-priority activity`() {
+        val coordinator = ActivityCoordinator()
+        val media = IslandActivity.Media(
+            id = "m1", packageName = "com.example.music", trackTitle = "Song", artist = "Artist",
+            isPlaying = true, positionMillis = 0L, durationMillis = 180_000L,
+        )
+        val call = IslandActivity.Call(
+            id = "call1", callerName = "Alex", isVideo = false, isOngoing = false,
+            hasAnswerAction = true, hasDeclineOrHangUpAction = true,
+        )
+
+        coordinator.submit(media)
+        coordinator.submit(call)
+
+        assertEquals(call, coordinator.visibleActivity.value)
+    }
+
+    @Test
+    fun `call ending falls back to media`() {
+        val coordinator = ActivityCoordinator()
+        val media = IslandActivity.Media(
+            id = "m1", packageName = "com.example.music", trackTitle = "Song", artist = "Artist",
+            isPlaying = true, positionMillis = 0L, durationMillis = 180_000L,
+        )
+        val call = IslandActivity.Call(
+            id = "call1", callerName = "Alex", isVideo = false, isOngoing = true,
+            hasAnswerAction = false, hasDeclineOrHangUpAction = true,
+        )
+
+        coordinator.submit(media)
+        coordinator.submit(call)
+        coordinator.retract("call1")
+
+        assertEquals(media, coordinator.visibleActivity.value)
+    }
+
+    @Test
     fun `expired activity is pruned and no longer visible`() {
         var now = 0L
         val coordinator = ActivityCoordinator(clock = { now })

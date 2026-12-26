@@ -147,28 +147,47 @@ private fun ExpandedContent(activity: IslandActivity, actions: ActivityActions, 
                     Text(text = if (activity.isPlaying) "Pause" else "Play")
                 }
             }
+            if (hasAnswerAction(activity)) {
+                TextButton(onClick = { actions.answerCall(activity) }) { Text(text = "Answer") }
+            }
             if (hasDismissAction(activity)) {
-                TextButton(onClick = { actions.dismiss(activity); onCollapse() }) { Text(text = "Dismiss") }
+                TextButton(onClick = { actions.dismiss(activity); onCollapse() }) {
+                    Text(text = dismissLabel(activity))
+                }
             }
         }
     }
 }
 
 private fun hasOpenTarget(activity: IslandActivity): Boolean = when (activity) {
-    is IslandActivity.Notification, is IslandActivity.Media -> true
-    is IslandActivity.Charging, is IslandActivity.Timer -> false
+    is IslandActivity.Notification, is IslandActivity.Media, is IslandActivity.Navigation -> true
+    is IslandActivity.Charging, is IslandActivity.Timer, is IslandActivity.Call -> false
 }
+
+private fun hasAnswerAction(activity: IslandActivity): Boolean =
+    activity is IslandActivity.Call && !activity.isOngoing && activity.hasAnswerAction
 
 private fun hasDismissAction(activity: IslandActivity): Boolean = when (activity) {
     is IslandActivity.Notification, is IslandActivity.Timer -> true
-    is IslandActivity.Media, is IslandActivity.Charging -> false
+    is IslandActivity.Call -> activity.hasDeclineOrHangUpAction
+    is IslandActivity.Media, is IslandActivity.Charging, is IslandActivity.Navigation -> false
 }
+
+/** "Decline"/"Hang up" read more naturally than a generic "Dismiss" for a Call. */
+private fun dismissLabel(activity: IslandActivity): String =
+    if (activity is IslandActivity.Call) {
+        if (activity.isOngoing) "Hang up" else "Decline"
+    } else {
+        "Dismiss"
+    }
 
 private fun compactLabel(activity: IslandActivity): String = when (activity) {
     is IslandActivity.Notification -> activity.title
     is IslandActivity.Media -> activity.trackTitle
     is IslandActivity.Charging -> "${activity.batteryPercent}%"
     is IslandActivity.Timer -> activity.label
+    is IslandActivity.Call -> activity.callerName
+    is IslandActivity.Navigation -> activity.instruction
 }
 
 private fun expandedTitle(activity: IslandActivity): String = when (activity) {
@@ -176,6 +195,8 @@ private fun expandedTitle(activity: IslandActivity): String = when (activity) {
     is IslandActivity.Media -> activity.trackTitle
     is IslandActivity.Charging -> if (activity.isFull) "Fully charged" else "Charging"
     is IslandActivity.Timer -> activity.label
+    is IslandActivity.Call -> activity.callerName
+    is IslandActivity.Navigation -> activity.instruction
 }
 
 private fun expandedDetail(activity: IslandActivity): String = when (activity) {
@@ -183,4 +204,10 @@ private fun expandedDetail(activity: IslandActivity): String = when (activity) {
     is IslandActivity.Media -> activity.artist
     is IslandActivity.Charging -> "${activity.batteryPercent}%"
     is IslandActivity.Timer -> if (activity.isPaused) "Paused" else "Running"
+    is IslandActivity.Call -> when {
+        activity.isOngoing -> if (activity.isVideo) "Video call in progress" else "Call in progress"
+        activity.isVideo -> "Incoming video call"
+        else -> "Incoming call"
+    }
+    is IslandActivity.Navigation -> activity.detail
 }
