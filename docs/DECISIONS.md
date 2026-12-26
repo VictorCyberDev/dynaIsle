@@ -50,6 +50,29 @@
 - **Test coverage:** new `NotificationSourceTest.kt` (Robolectric) — the first runtime test for `NotificationSource` at all, closing part of the long-standing P2-6b/P4-7 gap for the new Call/Navigation paths specifically, using `StatusBarNotification`'s own public (if deprecated) constructor rather than a hand-rolled fake. Covers: incoming CallStyle call (both actions present), ongoing CallStyle call (hang-up only), plain CATEGORY_CALL with no CallStyle extras (no actions), real PendingIntent firing not throwing, CATEGORY_NAVIGATION content surfacing, and Call outranking Navigation for visibility. The pre-existing plain Notification/Media paths in `onPosted` remain compile-verified only — unchanged by this pass, not newly claimed as tested.
 - **What this does NOT mean, stated plainly:** no device verification that a real dialer app (Google Phone, Samsung Phone, Truecaller, etc.) actually posts `CallStyle` notifications the way the official docs describe for every OEM — this is believed accurate from official API docs but unconfirmed on physical hardware, same caveat as every other overlay-rendering claim in this file. No per-app navigation integration (Google Maps vs. Waze are treated identically — whatever title/text each posts is shown verbatim). WhatsApp/Telegram/other VoIP calling apps' actual notification `category`/`CallStyle` usage was not individually verified — if a given app doesn't set `CATEGORY_CALL` or doesn't use `CallStyle`, its calls simply won't be detected as calls (they'd fall through to being treated as an ordinary notification instead, which is a silent degrade, not a crash).
 
+## 2026-12-26 — Review and verification pass: Phases 1-5 against directive's own quality bar (§17, §19, §23)
+
+**Requested:** re-read the original directive in full (again, to re-ground this specific pass — not
+relying on paraphrase) and check Phases 1-5 against its quality criteria and the intended app
+experience, before continuing to Phases 6-9.
+
+**Real findings, not a rubber stamp:**
+1. **`docs/product/acceptance-criteria.md` and `product-requirements.md` were stale since Phase 1** — their "Current actual status" section and PR-13 ("Calls/navigation out of scope for v0.1") had never been updated as Phases 2-5 landed, and PR-13 directly *contradicted* the Phase 5 work just completed. Fixed: PR-13 marked SUPERSEDED with the reasoning (Phase 1 had no credible API path; Phase 5 research found one — `Notification.CallStyle`/`CATEGORY_NAVIGATION`), and the acceptance-criteria status table rewritten against real per-criterion tracker evidence (5 of 13 have real test evidence; the rest are honestly named as mechanism-only or unverified, not silently marked done).
+2. **No design-quality-gate (§17) self-assessment had ever been performed**, despite several screens being marked "IMPLEMENTED" in the tracker. Created `docs/design/design-review-log.md` applying the 13-point gate retroactively and honestly to Home, Onboarding, Settings/Island Studio, and the overlay renderer — most items are marked ❓ (cannot assess without a device/screenshot) rather than assumed passing, per §17's own rule against claiming visual verification without one.
+3. **Several directive-named root/category docs were simply missing**: `docs/PROJECT_STATUS.md`, `docs/RISKS_AND_BLOCKERS.md`, `docs/testing/test-strategy.md`, `docs/testing/test-results.md` — all created this pass, consolidating already-real evidence (no new testing was invented to populate them). Still missing and explicitly tracked, not silently dropped: `docs/security/*` (correctly scoped to Phase 7 per the directive's own phase breakdown), `docs/business/*` and `docs/brand/*` (Phase 8), `licence-and-attribution-register.md`, `android-compatibility-matrix.md`, `user-journeys.md`, `information-architecture.md` — lower-priority than the above and deferred the same way P1-2b was, named in `RISKS_AND_BLOCKERS.md`/tracker rather than ignored.
+4. **A real accessibility risk was surfaced, not previously tracked**: the Compact→Expanded long-press gesture (P4-2's interaction model) has never been checked against §15's "usable without requiring precise gestures." Logged as R-3 in `RISKS_AND_BLOCKERS.md`, carried into Phase 7's accessibility review rather than fixed reflexively mid-review (fixing it well needs the Phase 7 accessibility pass, not a rushed patch here).
+5. **What held up:** PR-6 (single source of truth — no adapter touches the overlay directly) and PR-9 (no Accessibility Service) both re-confirmed by direct code/manifest review during this pass, same as when first claimed. The core architecture claim in §8.2/§23 ("the architecture is maintainable, state management is coherent") holds up under this review.
+
+**Conclusion:** Phases 1-5 are substantively real — nothing found was a fabricated claim — but the
+project's own documentation had drifted out of sync with its own implementation in exactly the way
+§19 warns against ("documentation must describe the actual implementation, not an imagined future
+state"). That drift is now corrected. The single largest honest gap carried forward is unchanged
+from every prior phase: no physical device or emulator has been used at any point, so every design-
+quality and interaction-feel claim in §17/§23 remains unverified by a real screenshot or render, not
+just by this review.
+
+**Proceeding to Phase 6 (advanced personalisation) per Victor's explicit instruction.**
+
 ## Open decisions (not yet made — flagged per directive §22, not silently deferred)
 - Product name "DynaIsle" — not yet researched for trademark/Play-naming conflicts (directive §13). Continuing to use it as a working name per directive §1.
 - Monetisation split and pricing (§12) — needs its own research pass; not invented here.

@@ -18,7 +18,7 @@ This is a first pass derived from the master directive + research docs. It will 
 | PR-10 | Per-app controls let the user choose which apps' notifications may reach the island | §6.1, feature-prioritisation.md | Essential |
 | PR-11 | Media presentation reflects the actual active `MediaSession`; if multiple sessions exist, the coordinator picks one by a defined, documented rule (not "whichever happened to update last" silently) | §6.2 | Essential |
 | PR-12 | Dark and light appearance are both fully supported at launch | §7.1 | Essential |
-| PR-13 | Calls and navigation/live-activity support are explicitly out of scope for the initial release | feature-prioritisation.md | Deferred — tracked, not forgotten |
+| PR-13 | ~~Calls and navigation/live-activity support are explicitly out of scope for the initial release~~ **SUPERSEDED 2026-12-26 (Phase 1/2 review pass):** Phase 1 scoped these out because no credible platform API path had been identified at the time (feature-prioritisation.md's "Experimental" bucket). Phase 5 research found one — `Notification.CATEGORY_CALL`/`Notification.CallStyle` and `Notification.CATEGORY_NAVIGATION`, both confirmed against the official API reference — matching directive §6.3/§6.6's "where supported, through legitimate Android APIs" framing exactly. Both are now implemented (see IMPLEMENTATION_TRACKER.md P5-1..P5-5, DECISIONS.md 2026-12-26 entry). Superseding a prior decision with new evidence, recorded rather than silently overwritten, per directive §22. | feature-prioritisation.md, DECISIONS.md | Superseded — implemented |
 
 ## Non-functional requirements
 
@@ -30,4 +30,4 @@ This is a first pass derived from the master directive + research docs. It will 
 | NFR-4 | Reduced-motion accessibility setting disables non-essential animation | §3.3, §15 |
 
 ## Explicitly out of scope for v0.1 (see feature-prioritisation.md for full reasoning)
-Accessibility-Service rendering path; in-place Compact/Minimal controls; deep navigation-app integration; billing/monetisation (researched separately, not gating v0.1 architecture).
+Accessibility-Service rendering path; in-place Compact/Minimal controls; deep per-navigation-app integration (turn-by-turn inside the island — basic CATEGORY_NAVIGATION content surfacing is now in scope and implemented, see PR-13); billing/monetisation (researched separately, not gating v0.1 architecture).

@@ -24,8 +24,8 @@ Synthesized from `docs/research/competitor-analysis.md`, `open-source-audit.md`,
 - Deeper per-app activity-style customization.
 
 ## 4. Experimental features
-- Call presentation (via available notification/telecom APIs only — no CallKit equivalent exists on Android; directive explicitly cautions against overclaiming here, §6.3).
-- Navigation/live-activity support via Android Live Updates where available (§6.6) — flagged industry-wide as under-served, so a credible but unproven opportunity, not a safe bet.
+- **Call presentation — MOVED to High-value differentiator / implemented, 2026-12-26.** Originally placed here because no credible platform API path had been identified (no CallKit equivalent, and READ_PHONE_STATE/InCallService would conflict with §9's permission-minimalism rule). Phase 5 research confirmed `Notification.CATEGORY_CALL` + `Notification.CallStyle` (API 31+, within minSdk) as a legitimate, documented path requiring zero new permissions — matching §6.3's "where supported, through legitimate Android APIs" exactly. Implemented; see IMPLEMENTATION_TRACKER.md P5-1/P5-2.
+- **Navigation/live-activity support — MOVED to High-value differentiator / implemented, 2026-12-26.** Same resolution via `Notification.CATEGORY_NAVIGATION` content surfacing (title/text only, no per-app integration — the "deep" version below remains correctly out of scope). See P5-1/P5-3.
 - Nothing-OS-style physical LED / Glyph sync (idea surfaced by Dot-Island research, independently reimplementable — the *idea* isn't licensed, only Dot-Island's *code* is restricted).
 
 ## 5. Unsupported or rejected (for now)
