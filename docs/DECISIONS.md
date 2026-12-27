@@ -119,6 +119,55 @@ P6 rows rather than left implicit.
 **Proceeding to Phase 7 (performance, reliability, and security) per Victor's explicit
 instruction to continue through Phase 9.**
 
+## 2026-12-27 — Phase 7: Performance, reliability, and security (directive §16)
+
+**What was built (real code, not just docs):**
+1. `IslandCoordinatorService.pruneRunnable` now also calls `Settings.canDrawOverlays()` on its
+   existing 5s tick, and `stopSelf()`s if the overlay permission was revoked mid-session. Chose to
+   extend the existing timer rather than add a second one — directive §10's "no recurring
+   unnecessary polling" goal weighed against directive §9's "permission recovery" requirement; up
+   to ~5s detection latency is the accepted cost.
+2. `NotificationSource.clearAll()` + a new `activeIds` set, called from a new
+   `DynaIsleNotificationListenerService.onListenerDisconnected()` override. Previously, revoking
+   notification access while DynaIsle was running left the island frozen on stale content forever
+   — nothing reacted to the disconnection at all. Deliberately does **not** call `requestRebind()`:
+   that API exists for the app to recover from disabling itself, not to fight back against a user's
+   own revocation, which would be contrary to directive §9's intent.
+3. `NotificationPrivacyLogTest` — the first automated (not just manually-reviewed) check that
+   notification content never reaches a log line, using Robolectric's `ShadowLog` and a unique
+   marker string. Closes PR-8's previously-named gap for `NotificationSource` specifically.
+
+**What was reviewed and documented, with real findings rather than a rubber stamp:**
+- `docs/security/privacy-architecture.md`, `permission-inventory.md` (closes NFR-3),
+  `data-safety-review.md` — verified via actual grep + dependency-list inspection (not assumed)
+  that no networking/analytics dependency exists anywhere in the project.
+- `docs/engineering/performance-strategy.md` / `docs/testing/performance-results.md` — explicitly
+  state that zero profiling/battery/frame-timing measurement has been possible (no device), rather
+  than fabricating numbers, which directive §22 forbids outright.
+- `docs/research/android-compatibility-matrix.md` — cited public OEM-restriction documentation
+  (Xiaomi/Samsung/OnePlus/Huawei), explicitly labeled as desk research, not device-tested; surfaced
+  a real, unimplemented onboarding gap (no OEM-specific autostart guidance exists in-app).
+- `design-review-log.md`'s new accessibility-review section — found and named two real,
+  **unresolved** gaps (long-press-only expand gesture; unlinked label/control pairs for screen
+  readers) rather than claiming them fixed, and explicitly declined to force the compact island's
+  touch target to 48dp without device/design input, since that would trade away the Dynamic-Island
+  visual benchmark this whole product is built around — recorded as an open decision, not a
+  unilateral call.
+
+**Verified:** [run 52155699122](https://github.com/VictorCyberDev/dynaIsle/actions/runs/52155699122)
+— `:core:test`, `:app:testDebugUnitTest` (including the new `NotificationPrivacyLogTest` and 2 new
+`clearAll()` cases), and `:app:assembleDebug` all succeeded, polled via `gh api`.
+
+**Not done this phase, named rather than silently dropped:** any actual performance measurement
+(requires a device); extending the privacy-log test to `MediaSource`/`BatterySource`/`TimerSource`;
+fixing either of the two named accessibility gaps (both need device/TalkBack testing to do right);
+any in-app OEM-restriction guidance.
+
+**Proceeding to Phase 8 (commercial readiness) requires Victor's explicit authorisation before any
+billing implementation or cost is incurred, per the directive's own §16/§25 instructions — this is
+flagged here rather than assumed, and Phase 8/9 work will stop short of anything requiring that
+authorisation until it's given.**
+
 ## Open decisions (not yet made — flagged per directive §22, not silently deferred)
 - Whether the app's own chrome (not just the overlay) should ever follow the Studio accent color — deferred from Phase 6 (see above); needs real design input, not an engineering default.
 - Product name "DynaIsle" — not yet researched for trademark/Play-naming conflicts (directive §13). Continuing to use it as a working name per directive §1.
