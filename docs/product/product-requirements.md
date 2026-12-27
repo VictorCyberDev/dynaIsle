@@ -26,8 +26,8 @@ This is a first pass derived from the master directive + research docs. It will 
 |---|---|---|
 | NFR-1 | No continuous polling loop runs when no activity is active (coordinator is event-driven, not timer-driven, except for expiry pruning which is cheap and infrequent) | §10, §8.3 — implemented in `ActivityCoordinator.pruneExpired()` |
 | NFR-2 | The app functions with zero network permission for its core notification/media/charging/timer experience (local-first) | §9 |
-| NFR-3 | Every permission requested has a written justification in `docs/security/permission-inventory.md` (not yet written) before release | §9 |
-| NFR-4 | Reduced-motion accessibility setting disables non-essential animation | §3.3, §15 |
+| NFR-3 | Every permission requested has a written justification in `docs/security/permission-inventory.md` (written Phase 7, 2026-12-27 — see IMPLEMENTATION_TRACKER.md P7-3) | §9 |
+| NFR-4 | Reduced-motion accessibility setting disables non-essential animation (implemented Phase 6 — see IMPLEMENTATION_TRACKER.md P6-3; not yet linked to the OS-level "Remove animations" setting, see design-review-log.md's accessibility review) | §3.3, §15 |
 
 ## Explicitly out of scope for v0.1 (see feature-prioritisation.md for full reasoning)
 Accessibility-Service rendering path; in-place Compact/Minimal controls; deep per-navigation-app integration (turn-by-turn inside the island — basic CATEGORY_NAVIGATION content surfacing is now in scope and implemented, see PR-13); billing/monetisation (researched separately, not gating v0.1 architecture).

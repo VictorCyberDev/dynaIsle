@@ -83,10 +83,23 @@ class IslandCoordinatorService : Service() {
 
     // NFR-1: a periodic check, not a continuously running animation/render loop — the actual
     // rendering is purely event-driven (Compose recomposes only when visibleActivity changes).
+    //
+    // Phase 7 "Permission recovery" (directive §16/§9) piggybacks on this same timer rather than
+    // starting a second one: onCreate/onStartCommand already check Settings.canDrawOverlays() at
+    // service-(re)start time, but nothing previously re-checked it *while already running* — a
+    // user can revoke "Display over other apps" from system Settings without killing the service,
+    // and the overlay would otherwise keep trying to update a window the system no longer permits.
+    // Reusing the existing 5s tick avoids adding a second recurring timer (directive §10's "no
+    // recurring unnecessary polling" goal), at the cost of up to ~5s detection latency — judged an
+    // acceptable trade-off for a permission-revocation edge case, not a typical-path concern.
     private val pruneHandler = Handler(Looper.getMainLooper())
     private val pruneRunnable = object : Runnable {
         override fun run() {
             coordinator.pruneExpired()
+            if (!Settings.canDrawOverlays(this@IslandCoordinatorService)) {
+                stopSelf()
+                return
+            }
             pruneHandler.postDelayed(this, PRUNE_INTERVAL_MILLIS)
         }
     }

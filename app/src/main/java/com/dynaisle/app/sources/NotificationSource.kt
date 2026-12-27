@@ -48,6 +48,14 @@ class NotificationSource : ActivitySource {
     private val answerIntents = ConcurrentHashMap<String, PendingIntent>()
     private val declineOrHangUpIntents = ConcurrentHashMap<String, PendingIntent>()
 
+    // Phase 7 "Permission recovery" (directive §16/§9): every id this source has ever submitted
+    // to the coordinator and not yet retracted, tracked independently of the intent maps above —
+    // a notification with no contentIntent at all would otherwise leave no trace in any of them,
+    // which would make clearAll() below miss it. Backed by a ConcurrentHashMap-derived key set
+    // for the same thread-safety reason the intent maps are ConcurrentHashMaps, not a plain
+    // MutableSet.
+    private val activeIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     override fun start(coordinator: ActivityCoordinator) {
         this.coordinator = coordinator
     }
@@ -128,6 +136,7 @@ class NotificationSource : ActivitySource {
         val hasReplyAction = notification.actions?.any { it.remoteInputs?.isNotEmpty() == true } ?: false
 
         notification.contentIntent?.let { contentIntents[idFor(sbn)] = it }
+        activeIds += idFor(sbn)
 
         coordinator?.submit(
             IslandActivity.Notification(
@@ -151,7 +160,26 @@ class NotificationSource : ActivitySource {
         contentIntents.remove(id)
         answerIntents.remove(id)
         declineOrHangUpIntents.remove(id)
+        activeIds.remove(id)
         coordinator?.retract(id)
+    }
+
+    /** Called from [DynaIsleNotificationListenerService.onListenerDisconnected] (directive §16
+     *  Phase 7 "Permission recovery"): if the user revokes notification access while DynaIsle is
+     *  running, Android severs the listener binding but — unlike SYSTEM_ALERT_WINDOW, which
+     *  IslandCoordinatorService already re-checks on every onCreate/onStartCommand — nothing was
+     *  previously watching for this. Without this, the island would keep showing whatever
+     *  Notification/Call/Navigation activities were visible at the moment of revocation forever,
+     *  since no further onNotificationRemoved callback will ever arrive for them. Retracts every
+     *  activity this source is responsible for and clears all per-id state, so a later re-grant
+     *  starts from a clean slate rather than replaying stale PendingIntents. */
+    fun clearAll() {
+        val idsToRetract = activeIds.toList()
+        activeIds.clear()
+        contentIntents.clear()
+        answerIntents.clear()
+        declineOrHangUpIntents.clear()
+        idsToRetract.forEach { coordinator?.retract(it) }
     }
 
     /** Directive §6.3: built only from [Notification.CallStyle]'s own extras — no telephony API,
@@ -182,6 +210,7 @@ class NotificationSource : ActivitySource {
 
         answerIntent?.let { answerIntents[id] = it }
         declineOrHangUpIntent?.let { declineOrHangUpIntents[id] = it }
+        activeIds += id
 
         coordinator?.submit(
             IslandActivity.Call(
@@ -207,6 +236,7 @@ class NotificationSource : ActivitySource {
         if (instruction.isEmpty() && detail.isEmpty()) return // nothing glanceable to show
 
         notification.contentIntent?.let { contentIntents[idFor(sbn)] = it }
+        activeIds += idFor(sbn)
 
         coordinator?.submit(
             IslandActivity.Navigation(

@@ -203,4 +203,58 @@ class NotificationSourceTest {
 
         assertTrue(coordinator.visibleActivity.value is IslandActivity.Call)
     }
+
+    @Test
+    fun `clearAll retracts a plain notification activity that had no contentIntent`() {
+        // Deliberately exercises the case activeIds exists to cover: a notification with no
+        // contentIntent at all leaves nothing in contentIntents, so clearAll() must not rely on
+        // that map alone to know this id is active.
+        val coordinator = ActivityCoordinator()
+        val source = NotificationSource()
+        source.start(coordinator)
+
+        val notification = Notification.Builder(ApplicationProvider.getApplicationContext(), "chat")
+            .setContentTitle("Alex")
+            .setContentText("hey")
+            .build()
+        source.onPosted(fakeSbn(8, notification))
+        assertTrue(coordinator.visibleActivity.value is IslandActivity.Notification)
+
+        source.clearAll()
+
+        assertNull(coordinator.visibleActivity.value)
+    }
+
+    @Test
+    fun `clearAll retracts an in-progress call and navigation activity together`() {
+        val coordinator = ActivityCoordinator()
+        val source = NotificationSource()
+        source.start(coordinator)
+
+        val nav = Notification.Builder(ApplicationProvider.getApplicationContext(), "nav")
+            .setCategory(Notification.CATEGORY_NAVIGATION)
+            .setOngoing(true)
+            .setContentTitle("Continue straight")
+            .build()
+        source.onPosted(fakeSbn(9, nav))
+
+        val answerIntent = pendingIntent()
+        val declineIntent = pendingIntent()
+        val call = Notification.Builder(ApplicationProvider.getApplicationContext(), "calls")
+            .setCategory(Notification.CATEGORY_CALL)
+            .setOngoing(true)
+            .setStyle(
+                Notification.CallStyle.forIncomingCall(
+                    Person.Builder().setName("Alex").build(), declineIntent, answerIntent,
+                )
+            )
+            .build()
+        source.onPosted(fakeSbn(10, call))
+        assertTrue(coordinator.visibleActivity.value is IslandActivity.Call)
+
+        source.clearAll()
+
+        assertNull(coordinator.visibleActivity.value)
+        assertTrue(coordinator.activeActivities.value.isEmpty())
+    }
 }

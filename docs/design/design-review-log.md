@@ -70,3 +70,25 @@ rendered screenshot. That distinction is kept explicit per item, not blurred.
 3. **No custom iconography** exists — default Material icons are used throughout. Original icon work is correctly scoped to Phase 8 (branding) per the directive's own phase breakdown, not a gap in Phases 1-5.
 
 This log will be appended to, not rewritten, as more screens are built (Phase 6) and as device access (if it becomes available) allows the ❓ items to be resolved into ✅/⚠️ with an actual screenshot.
+
+## Accessibility review (Phase 7, directive §16/§15, 2026-12-27)
+
+A source-level accessibility pass across the whole app, closing the "carried into Phase 7" items
+named above. As with the rest of this log: ✅/⚠️ for things actually checked against the code, ❓
+only for what genuinely requires a device (TalkBack navigation order, actual touch-target hit
+testing, real contrast measurement under ambient light).
+
+| Area | Finding | Verdict |
+|---|---|---|
+| Long-press-to-expand gesture (§15 "usable without requiring precise gestures") | Still unresolved. `combinedClickable`'s long-press is the *only* way to manually expand the island without waiting for an auto-expand trigger. No alternative single-tap or accessibility-service-friendly path exists. This is a real, unresolved finding, not newly discovered but not fixed either — a proper fix (e.g. a tap-and-hold duration that respects `AccessibilityManager.isTouchExplorationEnabled()`, or an alternative affordance when TalkBack is on) needs device/TalkBack testing to get right rather than a guess. | ⚠️ Real gap, deferred to Phase 9's final defect audit or a dedicated accessibility pass with a device |
+| Touch target size (compact island, §15) | `CompactContent`'s clickable `Box` sizes itself to its text content plus 8dp vertical padding — roughly 32-36dp tall by source inspection, below the ~48dp minimum Android's own accessibility guidance recommends for touch targets. Deliberately **not** patched reflexively this phase: real Dynamic Island-style compact pills are intentionally short (mimicking iOS's own ~37pt compact height), so forcing 48dp here is a genuine design-vs-accessibility tension, not a bug with one obvious fix — it needs a real design decision (and ideally a render to judge against), not a unilateral code change. | ⚠️ Real, named gap — open decision, not silently patched |
+| Programmatic label/control association (Switch/Slider rows in `IslandStudioScreen.kt`, `SettingsScreen.kt`) | Labels (`Text`) sit visually next to `Switch`/`Slider` composables but are not joined via `Modifier.semantics(mergeDescendants = true)` or an equivalent `toggleable`/`Role` wiring. A screen reader encountering these rows gets the label and the control as two separate, unnamed announcements rather than one "Reduce motion, switch, off" announcement. Real, concrete, fixable gap — not fixed this phase due to the number of call sites involved; tracked rather than silently left for someone to discover later. | ⚠️ Real gap, not yet fixed |
+| Color-independent meaning | Reviewed `OnboardingScreen.kt`'s permission-status indicators — these pair a ✓/✗ glyph with text, not color alone, so they pass directive §15's "do not communicate critical information through colour alone." Phase 6's accent-color/background contrast switch (`accentColor.luminance() > 0.5f`) is a genuine, if simplified (not full WCAG ratio), contrast safeguard — see IMPLEMENTATION_TRACKER.md P6-3. | ✅ |
+| `contentDescription` on icons | Grepped the whole `app/` tree for `Icon(` composable usage: none found outside the one system-notification small icon (not a UI element needing a content description). No icon-only buttons exist anywhere in the app yet, so there is currently no content-description gap to find — this may change as Phase 8 branding work adds real iconography. | ✅ (for current UI; revisit when icons are added) |
+| Reduced motion (§15/NFR-4) | Closed this phase — see IMPLEMENTATION_TRACKER.md P6-3. `reduceMotion` swaps the overlay's Compact↔Expanded transition to an instant cut. Not yet verified against the *system* "Remove animations" accessibility setting (i.e., DynaIsle's own toggle is independent of, not derived from, the OS-level setting) — a user who enabled the system setting still has to separately enable DynaIsle's own toggle. Named as a follow-up, not claimed as integrated. | ⚠️ Implemented but not integrated with the OS-level setting |
+
+**Verdict:** two real, unresolved accessibility gaps (long-press-only expand, unlinked label/control
+pairs) are carried forward rather than claimed fixed; one design-vs-accessibility tension (compact
+touch-target size) is named as an open decision rather than unilaterally resolved; reduced-motion
+and color-independence are each genuinely improved this phase, with their own remaining caveats
+stated plainly.

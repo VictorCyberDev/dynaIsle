@@ -15,27 +15,28 @@ appended to) at the end of each future phase.
 | 3 — Premium interface foundation | First slice complete (reduced Island Studio scope, documented) | P3-1..P3-6 |
 | 4 — Island engine | Directive's own §16 scope substantively complete | P4-1..P4-9 |
 | 5 — Core integrations | Complete, CI-green (Calls/Navigation added 2026-12-26, superseding a Phase 1 scope call with new research) | P5-1..P5-5 |
-| 6 — Advanced personalisation | **Starting now** | — |
-| 7 — Performance, reliability, security | Not started | — |
-| 8 — Commercial readiness | Not started | — |
+| 6 — Advanced personalisation | Complete, CI-green | P6-1..P6-5 |
+| 7 — Performance, reliability, security | Directive's own §16 scope substantively complete | P7-1..P7-4, docs/security/*, docs/engineering/performance-strategy.md, docs/testing/performance-results.md, docs/research/android-compatibility-matrix.md |
+| 8 — Commercial readiness | Not started — requires explicit authorisation before billing/costs per directive | — |
 | 9 — Release candidate | Not started | — |
 
 ## What actually works today (real, CI-confirmed, not aspirational)
-- Central `ActivityCoordinator` (single source of truth, priority-ordered, expiry-pruned) — unit tested, 21 passing `:core` tests as of the last confirmed run.
+- Central `ActivityCoordinator` (single source of truth, priority-ordered, expiry-pruned) — unit tested.
 - Four platform adapters feeding it: Notification (incl. real Call/Navigation detection), Media, Battery, Timer — all submit-only, never touch the overlay directly (PR-6, verified by code review).
-- A real `WindowManager` overlay with Compose rendering (Compact/Minimal-badge/Expanded), auto-expand/collapse, real tap-through, real controls (play/pause, dismiss, answer/decline/hang-up).
-- Onboarding, Settings (theme + per-app allow-list), a reduced Island Studio (2-axis calibration), Home (with live preview), Diagnostics — all wired to real `DataStore`-backed state, nothing decorative.
-- Reboot recovery via `BootCompletedReceiver`.
+- A real `WindowManager` overlay with Compose rendering (Compact/Minimal-badge/Expanded), auto-expand/collapse, real tap-through, real controls (play/pause, dismiss, answer/decline/hang-up), Studio-customisable corner radius/accent color/reduce-motion (Phase 6).
+- Onboarding, Settings (theme + per-app allow-list), Island Studio (2-axis calibration + corner radius + accent color + reduce-motion + saved profiles), Home (with live preview), Diagnostics — all wired to real `DataStore`-backed state, nothing decorative.
+- Reboot recovery via `BootCompletedReceiver`; mid-session overlay-permission revocation and notification-listener disconnection are now both detected and handled gracefully (Phase 7).
+- An automated test (`NotificationPrivacyLogTest`) now enforces that notification content never reaches logs, for `NotificationSource` (Phase 7).
 - GitHub Actions CI (`:core:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`) green on every push since the first successful run.
 
 ## What does NOT work / has never been attempted
-- **No physical device or emulator has been used at any point.** Every "IMPLEMENTED — COMPILE-VERIFIED (CI)" row in the tracker means exactly that: it compiles and (where tests exist) passes in a JVM/Robolectric environment, never that it has been seen running on a real screen.
+- **No physical device or emulator has been used at any point.** Every "IMPLEMENTED — COMPILE-VERIFIED (CI)" row in the tracker means exactly that: it compiles and (where tests exist) passes in a JVM/Robolectric environment, never that it has been seen running on a real screen. No profiling/battery/frame-timing measurement has been possible for the same reason (`docs/testing/performance-results.md`).
 - True Minimal dual-side cutout rendering (currently a count badge).
 - Real cutout-geometry calibration defaults (current values are placeholders).
 - The process-killed-while-running sub-case of background-service recovery (only the reboot sub-case is resolved).
-- Any billing, monetisation, branding, or store-listing work (Phase 8, not started).
-- Any accessibility audit beyond source-level review (see docs/design/design-review-log.md).
-- Security/privacy formal review docs (`docs/security/*`) — scoped to Phase 7, not yet written.
+- Any billing, monetisation, branding, or store-listing work (Phase 8, not started — requires Victor's explicit authorisation before any billing implementation or cost is incurred, per the directive).
+- Two named, unresolved accessibility gaps: the long-press-only expand gesture, and unlinked label/control pairs for screen readers (see docs/design/design-review-log.md's Phase 7 accessibility review).
+- OEM background-restriction awareness in the UX (no in-app guidance for Xiaomi/Samsung/OnePlus-style autostart/battery-exemption settings yet — see docs/research/android-compatibility-matrix.md).
 
 ## Honesty note
 This file, `IMPLEMENTATION_TRACKER.md`, and `DECISIONS.md` are kept in agreement as a deliberate

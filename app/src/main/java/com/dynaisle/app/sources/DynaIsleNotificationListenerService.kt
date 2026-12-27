@@ -24,6 +24,25 @@ class DynaIsleNotificationListenerService : NotificationListenerService() {
         notificationSource.cancelNotification = { key -> cancelNotification(key) }
     }
 
+    /**
+     * Directive §16 Phase 7 "Permission recovery". Fires when the system severs this listener's
+     * binding — most commonly the user revoking notification access in Settings while DynaIsle is
+     * running, but also possible after certain OEM memory/battery management actions. Before this
+     * override existed, nothing in the app reacted to this at all: [NotificationSource] would keep
+     * reporting whatever Notification/Call/Navigation activities were visible at the moment of
+     * disconnection as still active forever, since no further onNotificationRemoved callback can
+     * ever arrive for them once the binding is gone.
+     *
+     * [NotificationSource.cancelNotification] is also cleared: it closes over this now-unbound
+     * instance's `cancelNotification(key)`, which would silently fail (or, worse, throw) if called
+     * after disconnection.
+     */
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        notificationSource.cancelNotification = null
+        notificationSource.clearAll()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         notificationSource.onPosted(sbn)
     }
