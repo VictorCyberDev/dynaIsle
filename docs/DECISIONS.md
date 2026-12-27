@@ -73,7 +73,54 @@ just by this review.
 
 **Proceeding to Phase 6 (advanced personalisation) per Victor's explicit instruction.**
 
+## 2026-12-27 — Phase 6: Advanced personalisation (directive §16)
+
+**What was built:** corner radius, accent color, and reduce-motion as real, persisted,
+live-applied Studio settings (previously hardcoded: `Color.Black`, `28.dp`/`50.dp`), plus a
+saved-profiles mechanism (name + the four customisable axes, save/apply/delete).
+
+**Deliberate choices, recorded rather than left implicit:**
+1. **Saved-profile serialization is a delimited string, not JSON.** Directive §18 says not to
+   introduce unnecessary dependencies; DataStore Preferences' `stringSetPreferencesKey` only needs
+   a `Set<String>`, and five fixed fields (one free-text name, four numbers) don't need a
+   general-purpose parser. `IslandProfile.parse()` returns null on anything malformed rather than
+   throwing, so a hand-edited or corrupted DataStore entry can't crash the settings screen.
+2. **The accent-color override was deliberately NOT wired into the app's own chrome** (buttons,
+   sliders, nav in MainActivity/Theme.kt), even though `DynaIsleTheme` now accepts an
+   `accentColor` parameter. `accentColorArgb`'s default intentionally matches the overlay's
+   original hardcoded background (near-black) so existing island appearance is unchanged until a
+   user actively opens Studio and picks a color — but reusing that same default as the app's
+   `MaterialTheme.primary` would make the app's own buttons black by default, a real visual
+   regression dressed up as a "customisation." Left as an open decision below.
+3. **Expanded-state corner radius is derived from the compact radius** (×0.56, floored at 8dp)
+   rather than a second independent slider — avoiding directive §7.1's "excessive settings
+   clutter" warning for an axis most users won't want to tune separately from the primary one.
+4. **Reduce-motion is implemented as `EnterTransition.None`/`ExitTransition.None`** (an instant
+   cut) rather than a custom `snap()` animation spec — functionally equivalent (no animated
+   properties means no animation), and avoids a type-signature mismatch between `AnimationSpec`
+   and the `SizeTransform`-returning `using` infix that a first attempt incorrectly reached for
+   (caught during this pass, not shipped).
+5. **Contrast is handled with a plain luminance check** (`accentColor.luminance() > 0.5f` → black
+   text, else white), not full WCAG contrast-ratio math — a real but acknowledged simplification,
+   same spirit as every other "simple heuristic, not the full spec" choice in this project so far.
+
+**Verified:** [run 52091396536](https://github.com/VictorCyberDev/dynaIsle/actions/runs/52091396536)
+— `:core:test`, `:app:testDebugUnitTest` (including 3 new `IslandProfileTest` cases), and
+`:app:assembleDebug` all succeeded, polled directly via `gh api`, not assumed from the push.
+
+**Not done this phase, named rather than silently dropped:** an animation-*intensity* setting
+beyond the binary reduce-motion toggle (directive's own phrasing under Phase 6 is plural,
+"Animation settings"); per-profile notification-allow-list overrides (a saved profile currently
+covers only position/shape/color, not the Phase-3 per-app allow-list); a DataStore-backed
+(Robolectric) test of the actual save/apply/delete round trip, as opposed to the pure
+serialize/parse unit test that exists. All three are now tracked in IMPLEMENTATION_TRACKER.md's
+P6 rows rather than left implicit.
+
+**Proceeding to Phase 7 (performance, reliability, and security) per Victor's explicit
+instruction to continue through Phase 9.**
+
 ## Open decisions (not yet made — flagged per directive §22, not silently deferred)
+- Whether the app's own chrome (not just the overlay) should ever follow the Studio accent color — deferred from Phase 6 (see above); needs real design input, not an engineering default.
 - Product name "DynaIsle" — not yet researched for trademark/Play-naming conflicts (directive §13). Continuing to use it as a working name per directive §1.
 - Monetisation split and pricing (§12) — needs its own research pass; not invented here.
 - minSdk floor of 31 is a provisional engineering call based on open-source precedent, not yet cross-checked against Play Store's current device-distribution data.
