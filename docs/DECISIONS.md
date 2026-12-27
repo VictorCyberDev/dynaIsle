@@ -163,13 +163,76 @@ instruction to continue through Phase 9.**
 fixing either of the two named accessibility gaps (both need device/TalkBack testing to do right);
 any in-app OEM-restriction guidance.
 
+**CI flake encountered and resolved, recorded honestly:** the first push for this phase (commit
+`cd2640c`, a doc-only follow-up commit) failed CI on run `52155986175` — `:app:testDebugUnitTest`
+failed with every test in the suite throwing the same `java.io.IOException` from inside
+Robolectric's `MavenArtifactFetcher` (an SDK-jar download blip in the GitHub Actions runner), not a
+real regression — confirmed by reading the failure logs (`gh run view --log-failed`) and noting the
+diff was documentation-only. Fixed by `gh run rerun 52155986175`, which then succeeded; confirmed
+via `gh api .../jobs` that both `:app:testDebugUnitTest` and `:app:assembleDebug` passed on rerun.
+Noted here rather than silently reusing the first (failed) run as if it had passed.
+
 **Proceeding to Phase 8 (commercial readiness) requires Victor's explicit authorisation before any
 billing implementation or cost is incurred, per the directive's own §16/§25 instructions — this is
 flagged here rather than assumed, and Phase 8/9 work will stop short of anything requiring that
 authorisation until it's given.**
 
+## 2026-12-27/28 — Phase 8: Commercial readiness (directive §16, scoped by Victor's explicit choice)
+
+**Authorisation obtained before starting, per directive §16/§25:** asked Victor directly how
+Phase 8 should proceed (options offered: free/no-monetisation, free-with-planned-IAP-later,
+implement billing now, hold off entirely). **Victor's answer: "Free, no monetisation."** This
+decision governs everything below — no Google Play Billing integration, no purchase/entitlement
+code, no Pro-tier feature gate was written or even scaffolded this phase.
+
+**Real finding surfaced, not glossed over:** `brand-strategy.md` research turned up a registered
+USPTO trademark on the literal phrase **"DYNAMIC ISLAND"** (serial 97585886, registration 7377338,
+status Registered, owned by Apple Inc.). No direct conflict was found for the string "DynaIsle"
+itself (no competing app, domain registration, or trademark filing under that exact name), but this
+is a web-search finding, not a legal clearance opinion, and is labeled as such in the doc. Per
+directive §13 ("do not rename without approval"), the name was **not** unilaterally changed — three
+options (keep name / rename / pursue real trademark clearance) are laid out for Victor to decide,
+with a recommendation to add an explicit "not affiliated with Apple" disclaimer to the store listing
+in the meantime (already included in the `store-listing.md` draft).
+
+**Deliberate scope boundary, recorded rather than left implicit:** this agent will not generate,
+store, or commit the release signing keystore or its passwords, under any circumstance. Added a
+property-driven `signingConfigs { create("release") {...} }` scaffold in `app/build.gradle.kts`
+that reads `DYNAISLE_RELEASE_STORE_FILE`/`DYNAISLE_RELEASE_STORE_PASSWORD`/
+`DYNAISLE_RELEASE_KEY_ALIAS`/`DYNAISLE_RELEASE_KEY_PASSWORD` as Gradle properties that are never
+set in this environment or in CI, so the release build type simply has no signing config until
+Victor supplies his own keystore outside this environment — explained in full, along with the
+`keytool -genkeypair` command for Victor to run himself, in
+`docs/engineering/release-signing-guide.md`. Why: a release signing key is an irreversible credential
+for the Play Store listing — if this agent generated or held it, its loss or compromise inside this
+environment (no durable private-credential storage exists here) would be unrecoverable for Victor.
+`.gitignore` updated to exclude `*.jks`, `*.keystore`, `keystore.properties` defensively, even
+though none are ever written here.
+
+**Other real work this phase:** `proguard-rules.pro` added (a near-empty baseline, with reasoning
+comments noting no reflection/annotation-driven serialization/JNI exists in this codebase to break),
+wired into the `release` build type's `proguardFiles(...)`, but `isMinifyEnabled` deliberately left
+`false` — R8 behavior is unverifiable without a device, and flipping it blind risks a silent runtime
+break directive §18 warns against. App icon redesigned as an original vector capsule/pill shape
+(matching the overlay's own compact-state silhouette), replacing the prior placeholder — checked by
+reading vector-path geometry against Android's adaptive-icon safe zone, not by rendering on a real
+launcher (named gap, not claimed as visually verified). `privacy-policy.md` and
+`data-safety-review.md`-grounded `store-listing.md` drafted directly from Phase 7's
+already-CI-verified security facts, not invented; screenshots explicitly **not** produced (no
+device) and named as a gap rather than faked.
+
+**Not done this phase, named rather than silently dropped:** any billing/IAP code (out of scope by
+Victor's own choice); real screenshots; legal trademark clearance; actual keystore generation
+(Victor's own step); filling in the privacy policy's placeholder effective date and contact details
+(deferred to actual publication time).
+
+**Proceeding to Phase 9 (release candidate)** — directive §16 lists this as the final phase; unlike
+Phase 8's billing question, Phase 9 carries no authorisation gate of its own, though its own
+"do not publish to Google Play... without explicit authorisation" rule still applies to the actual
+publish step, not to preparing the release candidate itself.
+
 ## Open decisions (not yet made — flagged per directive §22, not silently deferred)
 - Whether the app's own chrome (not just the overlay) should ever follow the Studio accent color — deferred from Phase 6 (see above); needs real design input, not an engineering default.
-- Product name "DynaIsle" — not yet researched for trademark/Play-naming conflicts (directive §13). Continuing to use it as a working name per directive §1.
-- Monetisation split and pricing (§12) — needs its own research pass; not invented here.
+- Product name "DynaIsle" vs. Apple's registered "DYNAMIC ISLAND" trademark — researched this phase (see Phase 8 entry above: no direct conflict found for "DynaIsle" itself, but this is not a legal clearance opinion). Victor still needs to choose: keep the name as-is with a non-affiliation disclaimer, rename, or pursue real trademark clearance before any public release.
 - minSdk floor of 31 is a provisional engineering call based on open-source precedent, not yet cross-checked against Play Store's current device-distribution data.
+- Whether/when to pursue a possible future Pro tier — explicitly not a commitment, see `docs/business/monetisation-strategy.md`'s "Revisit triggers" section; this release ships free with no monetisation per Victor's explicit choice.

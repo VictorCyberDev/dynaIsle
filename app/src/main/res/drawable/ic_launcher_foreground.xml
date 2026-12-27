@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder launcher foreground: a simple pill shape, loosely evoking the island itself,
-     not a finished brand mark. Replace once docs/brand/brand-strategy.md (Phase 8, not yet
-     written) establishes the real identity. -->
+<!-- Launcher foreground (directive §13 / docs/brand/brand-strategy.md, Phase 8): an original
+     capsule/pill silhouette — the overlay's own compact-state shape (IslandOverlayContent.kt's
+     RoundedCornerShape pill), not Apple's camera-cutout outline, any competitor's icon, or any
+     existing trademark/logo. A smaller, dimmer companion pill sits beside the main one, echoing
+     the "+N secondary activity" badge the overlay itself renders (see IslandOverlayContent.kt's
+     CompactContent) — so the icon is a recognisable miniature of what the app actually looks like
+     running, rather than an arbitrary abstract mark.
+     Honest limitation, same as the rest of this project without a device: this has been checked
+     by reading the vector path geometry and Android's adaptive-icon safe-zone guidance (the
+     visible/safe area is the inner ~66dp of this 108dp canvas), not by rendering it on a real
+     launcher — see design-review-log.md. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Main pill: centered within the adaptive-icon safe zone (roughly x:21-80, y:38-70). -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M30,46 a24,16 0 0 1 48,0 v16 a24,16 0 0 1 -48,0 z" />
+        android:pathData="M28,44 a16,14 0 0 1 32,0 v12 a16,14 0 0 1 -32,0 z" />
+    <!-- Secondary "+N" companion pill, dimmer, echoing the overlay's own badge treatment. -->
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M68,48 a7,6 0 0 1 14,0 v4 a7,6 0 0 1 -14,0 z" />
 </vector>

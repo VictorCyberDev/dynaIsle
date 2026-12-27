@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder launcher background. Real brand icon is directive §13 (not yet designed) —
-     this exists only so the app resources link and the APK assembles. -->
+<!-- Launcher background (directive §13 / docs/brand/brand-strategy.md, Phase 8). Flat near-black
+     (#1C1B1F), matching SettingsRepository.DEFAULT_ACCENT_ARGB and the overlay's own original
+     background color — deliberate, so the icon and the running app feel like one product rather
+     than an icon with no relation to what it launches. Not Apple's camera-cutout shape or any
+     existing competitor's mark (see brand-strategy.md's prior-art table). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"

@@ -20,9 +20,33 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Phase 8 "Release configuration" (directive §16/§19). Reads a real release keystore's
+    // details from gradle.properties / environment variables — never hardcoded, and never
+    // committed (see docs/engineering/release-signing-guide.md for why this project generates no
+    // actual keystore itself and what Victor needs to do to create one). Falls back to the
+    // debug keystore when those properties are absent (e.g. this CI pipeline, which never
+    // provides them) so `:app:assembleRelease` doesn't require secrets just to exist structurally
+    // — a release built with the debug key is still clearly identifiable as unsigned-for-
+    // distribution and is never what gets uploaded to Play.
+    val hasReleaseSigningConfig = project.hasProperty("DYNAISLE_RELEASE_STORE_FILE")
+    signingConfigs {
+        if (hasReleaseSigningConfig) {
+            create("release") {
+                storeFile = file(project.property("DYNAISLE_RELEASE_STORE_FILE") as String)
+                storePassword = project.property("DYNAISLE_RELEASE_STORE_PASSWORD") as String
+                keyAlias = project.property("DYNAISLE_RELEASE_KEY_ALIAS") as String
+                keyPassword = project.property("DYNAISLE_RELEASE_KEY_PASSWORD") as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false // enable once ProGuard/R8 rules are written and verified
+            isMinifyEnabled = false // enable once ProGuard/R8 rules are device-verified — see proguard-rules.pro
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

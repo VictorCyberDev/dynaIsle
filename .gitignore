@@ -10,3 +10,9 @@
 *.apk
 *.aab
 local.properties
+
+# Release signing material — see docs/engineering/release-signing-guide.md. Never commit a real
+# keystore or its passwords to this repository.
+*.jks
+*.keystore
+keystore.properties
