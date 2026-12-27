@@ -25,6 +25,13 @@ class MainActivity : ComponentActivity() {
             val forceDarkTheme by settingsRepository.forceDarkTheme.collectAsState(initial = false)
             val darkTheme = if (useSystemTheme) isSystemInDarkTheme() else forceDarkTheme
 
+            // Deliberately NOT wiring the Studio accent colour into the app's own chrome here:
+            // accentColorArgb's default (DEFAULT_ACCENT_ARGB) intentionally matches the overlay's
+            // pre-Phase-6 hardcoded background so existing island appearance is unchanged until a
+            // user opens Studio and picks a colour. Reusing that same value as MaterialTheme's
+            // `primary` would make the app's buttons/sliders black by default — a real visual
+            // regression, not a customisation. Theme.kt's accentColor param exists for a future,
+            // deliberate "match app chrome to island colour" option; it isn't auto-applied here.
             DynaIsleTheme(darkTheme = darkTheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavHost()

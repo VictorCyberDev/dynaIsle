@@ -33,8 +33,14 @@ private val LightColors = lightColorScheme(
 @Composable
 fun DynaIsleTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    // Phase 6 "Studio customisation" accent override (directive §16/§7.2). Null keeps the
+    // existing neutral default above untouched — the app's own chrome isn't meant to be
+    // re-themed, only `primary` is overridden so interactive accents (buttons, sliders, the
+    // overlay's own accent, via IslandOverlayContent) can follow the user's chosen colour.
+    accentColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val baseScheme = if (darkTheme) DarkColors else LightColors
+    val colorScheme = if (accentColor != null) baseScheme.copy(primary = accentColor) else baseScheme
     MaterialTheme(colorScheme = colorScheme, content = content)
 }

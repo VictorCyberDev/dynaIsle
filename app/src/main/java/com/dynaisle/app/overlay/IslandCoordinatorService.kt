@@ -15,9 +15,13 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.app.NotificationCompat
+import com.dynaisle.app.data.SettingsRepository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -147,9 +151,24 @@ class IslandCoordinatorService : Service() {
                 ViewCompositionStrategy.DisposeOnLifecycleDestroyed(overlayLifecycleOwner),
             )
             setContent {
+                // Phase 6 "Studio customisation" (directive §16/§7.2): read reactively here,
+                // the same Compose-state approach the calibration offsets already used via
+                // combine(...).onEach{...} below for params.x/y — this one is simpler because
+                // Compose recomposition handles it without touching WindowManager.LayoutParams.
+                val cornerRadiusDp by settingsRepository.cornerRadiusDp.collectAsState(
+                    initial = SettingsRepository.DEFAULT_CORNER_RADIUS_DP,
+                )
+                val accentArgb by settingsRepository.accentColorArgb.collectAsState(
+                    initial = SettingsRepository.DEFAULT_ACCENT_ARGB,
+                )
+                val reduceMotion by settingsRepository.reduceMotion.collectAsState(initial = false)
+
                 IslandOverlayContent(
                     coordinator = coordinator,
                     activityActions = DynaIsleApplication.from(applicationContext).activityActions,
+                    cornerRadiusDp = cornerRadiusDp,
+                    accentColor = Color(accentArgb),
+                    reduceMotion = reduceMotion,
                 )
             }
         }

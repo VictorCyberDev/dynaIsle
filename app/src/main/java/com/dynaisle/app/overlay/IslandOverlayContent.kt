@@ -1,6 +1,13 @@
 package com.dynaisle.app.overlay
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -24,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.dynaisle.core.ActivityCoordinator
 import com.dynaisle.core.AlertAutoExpand
@@ -57,6 +65,16 @@ import kotlinx.coroutines.isActive
 fun IslandOverlayContent(
     coordinator: ActivityCoordinator,
     activityActions: ActivityActions = ActivityActions.NONE,
+    // Phase 6 "Studio customisation" (directive §16/§7.2). Defaults match the app's pre-Phase-6
+    // hardcoded values exactly, so a caller that doesn't pass these (e.g. an existing test) sees
+    // no behaviour change.
+    cornerRadiusDp: Int = 50,
+    accentColor: Color = Color.Black,
+    // Directive §15/NFR-4 reduced-motion accessibility behaviour — previously a named gap
+    // (RISKS_AND_BLOCKERS.md R-3 territory; this specific one was tracked in product-requirements
+    // as NFR-4, not the gesture risk). When true, Compact<->Expanded switches instantly instead of
+    // animating, for users who've asked the system (or this app) to minimise motion.
+    reduceMotion: Boolean = false,
 ) {
     val activity by coordinator.visibleActivity.collectAsState()
     val activeActivities by coordinator.activeActivities.collectAsState()
@@ -87,11 +105,30 @@ fun IslandOverlayContent(
     val expanded = manualOverride ?: autoExpandedNow
     val secondaryCount = (activeActivities.size - 1).coerceAtLeast(0)
 
-    AnimatedContent(targetState = expanded, label = "island_state") { isExpanded ->
+    val expandedCornerRadiusDp = (cornerRadiusDp * 0.56f).let { if (it < 8f) 8f else it }
+
+    AnimatedContent(
+        targetState = expanded,
+        label = "island_state",
+        transitionSpec = {
+            if (reduceMotion) {
+                // Directive §15/NFR-4: no animated motion at all, state changes instantly.
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                // Approximates AnimatedContent's own implicit default (fade+scale) explicitly,
+                // since specifying transitionSpec at all means this branch must supply one.
+                (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith
+                    (fadeOut() + scaleOut(targetScale = 0.92f))
+            }
+        },
+    ) { isExpanded ->
         Box(
             modifier = Modifier
                 .padding(top = 8.dp)
-                .background(Color.Black, RoundedCornerShape(if (isExpanded) 28.dp else 50.dp))
+                .background(
+                    accentColor,
+                    RoundedCornerShape(if (isExpanded) expandedCornerRadiusDp.dp else cornerRadiusDp.dp),
+                )
                 .combinedClickable(
                     onClick = {
                         if (isExpanded) manualOverride = false else activityActions.open(current)
@@ -104,25 +141,35 @@ fun IslandOverlayContent(
                     vertical = if (isExpanded) 16.dp else 8.dp,
                 ),
         ) {
+            // Directive §17 design-quality gate includes contrast; with the background now a
+            // user-chosen colour (previously always Color.Black), hardcoded white text would be
+            // unreadable against a light accent. A plain luminance check against black/white is a
+            // simple, dependency-free stand-in for full WCAG contrast-ratio math.
+            val contentColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
             if (isExpanded) {
-                ExpandedContent(current, activityActions, onCollapse = { manualOverride = false })
+                ExpandedContent(
+                    current,
+                    activityActions,
+                    contentColor = contentColor,
+                    onCollapse = { manualOverride = false },
+                )
             } else {
-                CompactContent(current, secondaryCount)
+                CompactContent(current, secondaryCount, contentColor = contentColor)
             }
         }
     }
 }
 
 @Composable
-private fun CompactContent(activity: IslandActivity, secondaryCount: Int) {
+private fun CompactContent(activity: IslandActivity, secondaryCount: Int, contentColor: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = compactLabel(activity), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Text(text = compactLabel(activity), color = contentColor, style = MaterialTheme.typography.labelMedium)
         // Minimal-state stand-in (see file doc): a small "+N" badge rather than a second
         // side-by-side activity render.
         if (secondaryCount > 0) {
             Text(
                 text = "+$secondaryCount",
-                color = Color.White.copy(alpha = 0.6f),
+                color = contentColor.copy(alpha = 0.6f),
                 style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -130,12 +177,17 @@ private fun CompactContent(activity: IslandActivity, secondaryCount: Int) {
 }
 
 @Composable
-private fun ExpandedContent(activity: IslandActivity, actions: ActivityActions, onCollapse: () -> Unit) {
+private fun ExpandedContent(
+    activity: IslandActivity,
+    actions: ActivityActions,
+    contentColor: Color,
+    onCollapse: () -> Unit,
+) {
     Column {
-        Text(text = expandedTitle(activity), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(text = expandedTitle(activity), color = contentColor, style = MaterialTheme.typography.titleMedium)
         Text(
             text = expandedDetail(activity),
-            color = Color.White.copy(alpha = 0.8f),
+            color = contentColor.copy(alpha = 0.8f),
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
